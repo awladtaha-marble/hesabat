@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>منظومة أولاد طه للرخام والجرانيت - لوحة التحكم العرضية المطورة</title>
+  <style>
+    :root {
+      --primary: #1F4E78;
+      --secondary: #2C4D75;
+      --input-bg: #FFF9DB;
+      --input-border: #E6C200;
+      --calc-bg: #F4F6F9;
+      --card-bg: #FFFFFF;
+      --border: #D9E2EC;
+      --text-main: #102A43;
+      --text-muted: #486581;
+      --green-bg: #E2EFDA;
+      --green-text: #1E5631;
+      --red-bg: #FFC7CE;
+      --red-text: #9C0006;
+      --orange-bg: #FCE4D6;
+      --purple-bg: #EAE2F8;
+      --table-head: #DDEBF7;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background-color: #EEF2F6;
+      color: var(--text-main);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .main-header {
+      background: linear-gradient(135deg, var(--primary), #163A5A);
+      color: #FFFFFF;
+      padding: 18px 22px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(31, 78, 120, 0.2);
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .main-header h1 {
+      margin: 0;
+      font-size: 1.3rem;
+      font-weight: 700;
+    }
+
+    .badge-hint {
+      display: block;
+      font-size: 0.82rem;
+      color: #E0E8F0;
+      margin-top: 4px;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn {
+      background-color: #FFFFFF;
+      color: var(--primary);
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.2s;
+    }
+
+    .btn:hover {
+      background-color: #DDEBF7;
+    }
+
+    /* Accordion / Collapsible Card Styles */
+    details.accordion-card {
+      background: var(--card-bg);
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(16, 42, 67, 0.06);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    details.accordion-card > summary {
+      background-color: var(--secondary);
+      color: #FFFFFF;
+      padding: 14px 18px;
+      font-weight: 700;
+      font-size: 1.02rem;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      user-select: none;
+      transition: background-color 0.2s;
+    }
+
+    details.accordion-card.primary > summary {
+      background-color: var(--primary);
+    }
+
+    details.accordion-card.sub-accordion > summary {
+      background-color: #3B6291;
+      font-size: 0.96rem;
+      padding: 12px 18px;
+    }
+
+    details.accordion-card > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.accordion-card > summary:hover {
+      filter: brightness(1.08);
+    }
+
+    .chevron {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+      font-size: 0.8rem;
+      transition: transform 0.25s ease;
+      flex-shrink: 0;
+    }
+
+    details.accordion-card[open] > summary .chevron {
+      transform: rotate(180deg);
+    }
+
+    .accordion-body {
+      padding: 0;
+      border-top: 1px solid var(--border);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.93rem;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    th {
+      background-color: var(--table-head);
+      color: var(--text-main);
+      font-weight: 700;
+      text-align: right;
+    }
+
+    td.val-cell {
+      width: 165px;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    input[type="number"] {
+      width: 125px;
+      padding: 6px 10px;
+      border: 1.5px solid var(--input-border);
+      background-color: var(--input-bg);
+      border-radius: 6px;
+      text-align: center;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #000;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input[type="number"]:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(31, 78, 120, 0.15);
+    }
+
+    .calc-box {
+      display: inline-block;
+      min-width: 125px;
+      padding: 6px 10px;
+      background-color: var(--calc-bg);
+      border-radius: 6px;
+      border: 1px solid #D0D7DE;
+      font-weight: 700;
+      direction: ltr;
+    }
+
+    .row-highlight-green {
+      background-color: var(--green-bg);
+      font-weight: 700;
+    }
+
+    .row-highlight-orange {
+      background-color: var(--orange-bg);
+      font-weight: 700;
+    }
+
+    .row-highlight-red {
+      background-color: var(--red-bg);
+      font-weight: 700;
+    }
+
+    .row-highlight-purple {
+      background-color: var(--purple-bg);
+      font-weight: 700;
+    }
+
+    .profit-pos {
+      background-color: #C6EFCE !important;
+      color: var(--green-text) !important;
+      border-color: #8ED19E !important;
+    }
+
+    .profit-neg {
+      background-color: #FFC7CE !important;
+      color: var(--red-text) !important;
+      border-color: #F28B94 !important;
+    }
+
+    .divider-row td {
+      background-color: #E6ECF2;
+      height: 8px;
+      padding: 0;
+    }
+
+    .auto-table th, .auto-table td {
+      text-align: center;
+    }
+
+    .auto-table td:first-child, .auto-table th:first-child {
+      text-align: right;
+    }
+
+    @media print {
+      body {
+        background: #FFF;
+        padding: 0;
+      }
+      .header-actions, .chevron {
+        display: none;
+      }
+      details.accordion-card {
+        box-shadow: none;
+        border: 1px solid #999;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="main-header">
+      <div>
+        <h1>منظومة أولاد طه للرخام والجرانيت - لوحة التحكم</h1>
+        <span class="badge-hint">اضغط على عنوان أي بند لفتحه أو إغلاقه — الخانات الصفراء تحسب كل شيء تلقائياً</span>
+      </div>
+      <div class="header-actions">
+        <button class="btn" onclick="toggleAll(true)">فتح الكل</button>
+        <button class="btn" onclick="toggleAll(false)">إغلاق الكل</button>
+        <button class="btn" onclick="resetDefaults()">إعادة القيم</button>
+        <button class="btn" onclick="window.print()">طباعة / PDF</button>
+      </div>
+    </header>
+
+    <!-- البند الأول: تكاليف الورشة -->
+    <details class="accordion-card">
+      <summary>
+        <span>👉 أولاً: تكاليف الورشة وتكامل بضاعة المتر</span>
+        <span class="chevron">▼</span>
+      </summary>
+      <div class="accordion-body">
+        <table>
+          <tbody>
+            <tr>
+              <td>متر الخام ليو حلايب 3 سم (حسب الفاتورة)</td>
+              <td class="val-cell"><input type="number" step="any" id="b4" value="1350" oninput="recalculate()"></td>
+            </tr>
+            <tr>
+              <td>متر الخام ليو حلايب 2 سم (حسب الفاتورة)</td>
+              <td class="val-cell"><input type="number" step="any" id="b5" value="910" oninput="recalculate()"></td>
+            </tr>
+            <tr>
+              <td>التقطيع الكلي بالورشة (للمتر المربع)</td>
+              <td class="val-cell"><input type="number" step="any" id="b6" value="70" oninput="recalculate()"></td>
+            </tr>
+            <tr>
+              <td>مصاريف الخام الكلية واصل للورشة (جنيه)</td>
+              <td class="val-cell"><input type="number" step="any" id="b7" value="5000" oninput="recalculate()"></td>
+            </tr>
+            <tr>
+              <td>حمل سيارة الـ 3 سم في النقلة مباشرة (م²)</td>
+              <td class="val-cell"><input type="number" step="any" id="b8" value="90" oninput="recalculate()"></td>
+            </tr>
+            <tr>
+              <td>حمل سيارة الـ 2 سم في النقلة مباشرة (م²)</td>
+              <td class="val-cell"><input type="number" step="any" id="b9" value="140" oninput="recalculate()"></td>
+            </tr>
+            <tr>
+              <td>متوسط درجة النايمة الفعلي (متر)</td>
+              <td class="val-cell"><input type="number" step="0.01" id="b10" value="0.3" oninput="recalculate()"></td>
+            </tr>
+            <tr>
+              <td>متوسط درجة القايمة الفعلي (متر)</td>
+              <td class="val-cell"><input type="number" step="0.01" id="b11" value="0.14" oninput="recalculate()"></td>
+            </tr>
+            <tr>
+              <td>سعر تركيب المتر الطولي للزبون (جنيه)</td>
+              <td class="val-cell"><input type="number" step="any" id="b12" value="35" oninput="recalculate()"></td>
+            </tr>
+            <tr>
+              <td>تكلفة النقل للمتر الطولي للزبون (جنيه)</td>
+              <td class="val-cell"><input type="number" step="any" id="b13" value="7" oninput="recalculate()"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+
+    <!-- البند الفرعي: تحليل تكلفة المتر الفعلي والدرج -->
+    <details class="accordion-card sub-accordion">
+      <summary>
+        <span>📊 تحليل تكلفة المتر الفعلي والدرج</span>
+        <span class="chevron">▼</span>
+      </summary>
+      <div class="accordion-body">
+        <table>
+          <tbody>
+            <tr>
+              <td>تكامل متر المربع الفعلي 3 سم (تقطيع وشحن)</td>
+              <td class="val-cell"><span class="calc-box" id="b15">0.00</span></td>
+            </tr>
+            <tr>
+              <td>تكلفة درجة النايمة للمتر الطولي (30 سم)</td>
+              <td class="val-cell"><span class="calc-box" id="b16">0.00</span></td>
+            </tr>
+            <tr>
+              <td>تكامل متر المربع الفعلي 2 سم (تقطيع وشحن)</td>
+              <td class="val-cell"><span class="calc-box" id="b17">0.00</span></td>
+            </tr>
+            <tr>
+              <td>تكلفة درجة القايمة للمتر الطولي (14 سم)</td>
+              <td class="val-cell"><span class="calc-box" id="b18">0.00</span></td>
+            </tr>
+            <tr class="row-highlight-red">
+              <td>تكلفة بضاعة المتر الطولي (تكلفة توريد الدرج كاملاً)</td>
+              <td class="val-cell"><span class="calc-box" id="b19">0.00</span></td>
+            </tr>
+            <tr>
+              <td><strong>إجمالي التكلفة الشاملة (بضاعة + تركيب + نقل)</strong></td>
+              <td class="val-cell"><span class="calc-box" id="b20">0.00</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+
+    <!-- البند الثاني: حسابات الاتفاقات وصافي أرباح الطلبيات -->
+    <details class="accordion-card">
+      <summary>
+        <span>👈 ثانياً: حسابات الاتفاقات وصافي أرباح الطلبيات</span>
+        <span class="chevron">▼</span>
+      </summary>
+      <div class="accordion-body">
+        <table>
+          <tbody>
+            <tr>
+              <td>إجمالي عدد الأمتار الطولية المطلوبة للدرج بالطلب</td>
+              <td class="val-cell"><input type="number" step="any" id="e4" value="94" oninput="recalculate()"></td>
+            </tr>
+            <tr class="row-highlight-green">
+              <td>[الحالة 1] سعر اتفاق (التوريد فقط) للدرج بدون تركيب</td>
+              <td class="val-cell"><input type="number" step="any" id="e5" value="680" oninput="recalculate()"></td>
+            </tr>
+            <tr>
+              <td><strong>← صافي ربح المتر الطولي الواحد للدرج (توريد فقط)</strong></td>
+              <td class="val-cell"><span class="calc-box" id="e6">0.00</span></td>
+            </tr>
+            <tr>
+              <td><strong>← إجمالي مكسب أولاد طه من (التوريد فقط) للطلب</strong></td>
+              <td class="val-cell"><span class="calc-box" id="e7">0.00</span></td>
+            </tr>
+            <tr class="row-highlight-orange">
+              <td>[الحالة 2] سعر اتفاق (شامل توريد + تركيب + نقل)</td>
+              <td class="val-cell"><input type="number" step="any" id="e8" value="300" oninput="recalculate()"></td>
+            </tr>
+            <tr>
+              <td><strong>← صافي ربح المتر الطولي الشامل (توريد وتركيب)</strong></td>
+              <td class="val-cell"><span class="calc-box" id="e9">0.00</span></td>
+            </tr>
+            <tr>
+              <td><strong>← إجمالي مكسب أولاد طه من (التوريد والتركيب)</strong></td>
+              <td class="val-cell"><span class="calc-box" id="e10">0.00</span></td>
+            </tr>
+            <tr class="divider-row"><td colspan="2"></td></tr>
+            <tr>
+              <td>عدد الأمتار المطلوبة من خامة الـ 3 سم (بضاعة فقط)</td>
+              <td class="val-cell"><input type="number" step="any" id="e12" value="50" oninput="recalculate()"></td>
+            </tr>
+            <tr class="row-highlight-purple">
+              <td>السعر المقترح الآلي لبيع الـ 3 سم (تكلفة + 10% مكسب)</td>
+              <td class="val-cell"><span class="calc-box" id="e13">0.00</span></td>
+            </tr>
+            <tr>
+              <td>سعر الاتفاق الفعلي للـ 3 سم (اللي بعت بيه للزبون)</td>
+              <td class="val-cell"><input type="number" step="any" id="e14" value="640" oninput="recalculate()"></td>
+            </tr>
+            <tr>
+              <td><strong>← صافي ربح متر الـ 3 سم بضاعة وإجمالي المكسب</strong></td>
+              <td class="val-cell"><span class="calc-box" id="e15">0.00</span></td>
+            </tr>
+            <tr class="divider-row"><td colspan="2"></td></tr>
+            <tr>
+              <td>عدد الأمتار المطلوبة من خامة الـ 2 سم (بضاعة فقط)</td>
+              <td class="val-cell"><input type="number" step="any" id="e16" value="50" oninput="recalculate()"></td>
+            </tr>
+            <tr class="row-highlight-purple">
+              <td>السعر المقترح الآلي لبيع الـ 2 سم (تكلفة + 10% مكسب)</td>
+              <td class="val-cell"><span class="calc-box" id="e17">0.00</span></td>
+            </tr>
+            <tr>
+              <td>سعر الاتفاق الفعلي للـ 2 سم (اللي بعت بيه للزبون)</td>
+              <td class="val-cell"><input type="number" step="any" id="e18" value="510" oninput="recalculate()"></td>
+            </tr>
+            <tr>
+              <td><strong>← صافي ربح متر الـ 2 سم بضاعة وإجمالي المكسب</strong></td>
+              <td class="val-cell"><span class="calc-box" id="e19">0.00</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+
+    <!-- البند الثالث: جدول البيع الآلي بنسبة مكسب -->
+    <details class="accordion-card primary">
+      <summary>
+        <span>🏷️ ثالثاً: جدول البيع الآلي (الدرج والشرائح) بنسبة مكسب 10% تلقائياً</span>
+        <span class="chevron">▼</span>
+      </summary>
+      <div class="accordion-body" style="overflow-x: auto;">
+        <table class="auto-table">
+          <thead>
+            <tr>
+              <th>بند الشغل / الخامة</th>
+              <th>تكلفة الشراء والتكامل (جنيه)</th>
+              <th>نسبة المكسب المطلوبة (%)</th>
+              <th>سعر البيع المقترح لراغب الربح</th>
+              <th>صافي الربح المتوقع / وحدة</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>بيع شرائح 3 سم (متر مربع)</strong></td>
+              <td><span class="calc-box" id="b23">0.00</span></td>
+              <td><input type="number" step="any" id="c23" value="10" oninput="recalculate()"> %</td>
+              <td><span class="calc-box profit-pos" id="d23">0.00</span></td>
+              <td><span class="calc-box" id="e23">0.00</span></td>
+            </tr>
+            <tr>
+              <td><strong>بيع شرائح 2 سم (متر مربع)</strong></td>
+              <td><span class="calc-box" id="b24">0.00</span></td>
+              <td><input type="number" step="any" id="c24" value="10" oninput="recalculate()"> %</td>
+              <td><span class="calc-box profit-pos" id="d24">0.00</span></td>
+              <td><span class="calc-box" id="e24">0.00</span></td>
+            </tr>
+            <tr>
+              <td><strong>بيع الدرج (توريد بضاعة فقط - متر طولي)</strong></td>
+              <td><span class="calc-box" id="b25">0.00</span></td>
+              <td><input type="number" step="any" id="c25" value="10" oninput="recalculate()"> %</td>
+              <td><span class="calc-box profit-pos" id="d25">0.00</span></td>
+              <td><span class="calc-box" id="e25">0.00</span></td>
+            </tr>
+            <tr>
+              <td><strong>بيع الدرج (شامل توريد + تركيب + نقل)</strong></td>
+              <td><span class="calc-box" id="b26">0.00</span></td>
+              <td><input type="number" step="any" id="c26" value="10" oninput="recalculate()"> %</td>
+              <td><span class="calc-box profit-pos" id="d26">0.00</span></td>
+              <td><span class="calc-box" id="e26">0.00</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+
+    <!-- البند الرابع: جدول البيع الآلي بمكسب ثابت -->
+    <details class="accordion-card primary">
+      <summary>
+        <span>🏷️ رابعاً: جدول البيع الآلي (الدرج والشرائح) بمكسب 10 جنيه ثابت في المتر/الوحدة</span>
+        <span class="chevron">▼</span>
+      </summary>
+      <div class="accordion-body" style="overflow-x: auto;">
+        <table class="auto-table">
+          <thead>
+            <tr>
+              <th>بند الشغل / الخامة</th>
+              <th>تكلفة الشراء والتكامل (جنيه)</th>
+              <th>المكسب الثابت المحدد (جنيه)</th>
+              <th>سعر البيع المقترح (تكلفة + مكسب ثابت)</th>
+              <th>صافي الربح المحدد / وحدة</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>بيع شرائح 3 سم (متر مربع - خام)</strong></td>
+              <td><span class="calc-box" id="b30">0.00</span></td>
+              <td><input type="number" step="any" id="c30" value="10" oninput="recalculate()"></td>
+              <td><span class="calc-box profit-pos" id="d30">0.00</span></td>
+              <td><span class="calc-box" id="e30">0.00</span></td>
+            </tr>
+            <tr>
+              <td><strong>بيع شرائح 2 سم (متر مربع - خام)</strong></td>
+              <td><span class="calc-box" id="b31">0.00</span></td>
+              <td><input type="number" step="any" id="c31" value="10" oninput="recalculate()"></td>
+              <td><span class="calc-box profit-pos" id="d31">0.00</span></td>
+              <td><span class="calc-box" id="e31">0.00</span></td>
+            </tr>
+            <tr>
+              <td><strong>بيع الدرج (توريد بضاعة فقط - متر طولي)</strong></td>
+              <td><span class="calc-box" id="b32">0.00</span></td>
+              <td><input type="number" step="any" id="c32" value="10" oninput="recalculate()"></td>
+              <td><span class="calc-box profit-pos" id="d32">0.00</span></td>
+              <td><span class="calc-box" id="e32">0.00</span></td>
+            </tr>
+            <tr>
+              <td><strong>بيع الدرج (شامل توريد + تركيب + نقل)</strong></td>
+              <td><span class="calc-box" id="b33">0.00</span></td>
+              <td><input type="number" step="any" id="c33" value="10" oninput="recalculate()"></td>
+              <td><span class="calc-box profit-pos" id="d33">0.00</span></td>
+              <td><span class="calc-box" id="e33">0.00</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </div>
+
+  <script>
+    const defaults = {
+      b4: 1350, b5: 910, b6: 70, b7: 5000, b8: 90, b9: 140,
+      b10: 0.3, b11: 0.14, b12: 35, b13: 7,
+      e4: 94, e5: 680, e8: 300,
+      e12: 50, e14: 640, e16: 50, e18: 510,
+      c23: 10, c24: 10, c25: 10, c26: 10,
+      c30: 10, c31: 10, c32: 10, c33: 10
+    };
+
+    function getVal(id) {
+      const v = parseFloat(document.getElementById(id).value);
+      return isNaN(v) ? 0 : v;
+    }
+
+    function fmt(num) {
+      if (!isFinite(num)) return "0.00";
+      return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function setProfitBox(id, val) {
+      const el = document.getElementById(id);
+      el.textContent = fmt(val);
+      el.classList.remove('profit-pos', 'profit-neg');
+      if (val > 0) el.classList.add('profit-pos');
+      else if (val < 0) el.classList.add('profit-neg');
+    }
+
+    function recalculate() {
+      const b4 = getVal('b4');
+      const b5 = getVal('b5');
+      const b6 = getVal('b6');
+      const b7 = getVal('b7');
+      const b8 = getVal('b8');
+      const b9 = getVal('b9');
+      const b10 = getVal('b10');
+      const b11 = getVal('b11');
+      const b12 = getVal('b12');
+      const b13 = getVal('b13');
+
+      // أولاً: تحليل التكلفة
+      const b15 = b4 + b6 + (b8 !== 0 ? b7 / b8 : 0);
+      const b16 = b15 * b10;
+      const b17 = b5 + b6 + (b9 !== 0 ? b7 / b9 : 0);
+      const b18 = b17 * b11;
+      const b19 = b16 + b18;
+      const b20 = b19 + b12 + b13;
+
+      document.getElementById('b15').textContent = fmt(b15);
+      document.getElementById('b16').textContent = fmt(b16);
+      document.getElementById('b17').textContent = fmt(b17);
+      document.getElementById('b18').textContent = fmt(b18);
+      document.getElementById('b19').textContent = fmt(b19);
+      document.getElementById('b20').textContent = fmt(b20);
+
+      // ثانياً: حسابات الاتفاقات وصافي الأرباح
+      const e4 = getVal('e4');
+      const e5 = getVal('e5');
+      const e6 = e5 - b19;
+      const e7 = e4 * e6;
+
+      const e8 = getVal('e8');
+      const e9 = e8 - b20;
+      const e10 = e4 * e9;
+
+      setProfitBox('e6', e6);
+      setProfitBox('e7', e7);
+      setProfitBox('e9', e9);
+      setProfitBox('e10', e10);
+
+      const e12 = getVal('e12');
+      const e13 = b15 * 1.1;
+      const e14 = getVal('e14');
+      const e15 = (e14 - b15) * e12;
+
+      document.getElementById('e13').textContent = fmt(e13);
+      setProfitBox('e15', e15);
+
+      const e16 = getVal('e16');
+      const e17 = b17 * 1.1;
+      const e18 = getVal('e18');
+      const e19 = (e18 - b17) * e16;
+
+      document.getElementById('e17').textContent = fmt(e17);
+      setProfitBox('e19', e19);
+
+      // ثالثاً: جدول البيع الآلي بنسبة مكسب
+      const b23 = b4 + (b8 !== 0 ? b7 / b8 : 0);
+      const b24 = b5 + (b9 !== 0 ? b7 / b9 : 0);
+      const b25 = b19;
+      const b26 = b20;
+
+      const rowsPct = [
+        { b: b23, cId: 'c23', bId: 'b23', dId: 'd23', eId: 'e23' },
+        { b: b24, cId: 'c24', bId: 'b24', dId: 'd24', eId: 'e24' },
+        { b: b25, cId: 'c25', bId: 'b25', dId: 'd25', eId: 'e25' },
+        { b: b26, cId: 'c26', bId: 'b26', dId: 'd26', eId: 'e26' }
+      ];
+
+      rowsPct.forEach(r => {
+        const pct = getVal(r.cId) / 100;
+        const sell = r.b * (1 + pct);
+        const profit = sell - r.b;
+        document.getElementById(r.bId).textContent = fmt(r.b);
+        document.getElementById(r.dId).textContent = fmt(sell);
+        document.getElementById(r.eId).textContent = fmt(profit);
+      });
+
+      // رابعاً: جدول البيع الآلي بمكسب ثابت
+      const rowsFixed = [
+        { b: b23, cId: 'c30', bId: 'b30', dId: 'd30', eId: 'e30' },
+        { b: b24, cId: 'c31', bId: 'b31', dId: 'd31', eId: 'e31' },
+        { b: b25, cId: 'c32', bId: 'b32', dId: 'd32', eId: 'e32' },
+        { b: b26, cId: 'c33', bId: 'b33', dId: 'd33', eId: 'e33' }
+      ];
+
+      rowsFixed.forEach(r => {
+        const fixed = getVal(r.cId);
+        const sell = r.b + fixed;
+        document.getElementById(r.bId).textContent = fmt(r.b);
+        document.getElementById(r.dId).textContent = fmt(sell);
+        document.getElementById(r.eId).textContent = fmt(fixed);
+      });
+    }
+
+    function toggleAll(openState) {
+      document.querySelectorAll('details.accordion-card').forEach(el => {
+        el.open = openState;
+      });
+    }
+
+    function resetDefaults() {
+      for (const [id, val] of Object.entries(defaults)) {
+        document.getElementById(id).value = val;
+      }
+      recalculate();
+    }
+
+    window.addEventListener('DOMContentLoaded', recalculate);
+  </script>
+</body>
+</html>
