@@ -3412,6 +3412,11 @@
       openModal("invoicesArchiveModal");
     }
 
+    function madeAt(x) {
+      const m = String(x.id || "").match(/\d{12,}/);
+      return m ? Number(m[0]) : Date.parse(x.date) || 0;
+    }
+
     function renderInvoicesArchive() {
       const q = (document.getElementById("invArchiveSearch")?.value || "").trim().toLowerCase();
       const listEl = document.getElementById("invoicesArchiveList");
@@ -3434,7 +3439,7 @@
         });
       });
 
-      allInvoices.sort((a, b) => (b.tx.date || "").localeCompare(a.tx.date || ""));
+      allInvoices.sort((a, b) => madeAt(b.tx) - madeAt(a.tx));
 
       if (countEl) {
         const sumAll = allInvoices.reduce((s, x) => s + Number(x.tx.amount || 0), 0);
@@ -6786,7 +6791,7 @@ function setItemMode(mode) {
         });
       });
 
-      list.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+      list.sort((a, b) => madeAt(b) - madeAt(a));
       return list;
     }
 
@@ -8275,6 +8280,72 @@ function setItemMode(mode) {
   .fab-bar>.fab,.fab-bar>.fab-secondary{font-size:0.82rem!important;font-weight:800!important;min-height:60px!important;min-width:0!important;line-height:1.3!important;padding:6px 4px!important;white-space:normal!important;}
   body{padding-bottom:100px!important;}
 </style>
+<style>
+#homeDash{display:none}
+body.home #homeDash{display:block}
+body.home .container>*:not(#homeDash){display:none!important}
+body.home .container{padding-bottom:80px}
+body.home .fab-bar,body.home #partnerFab,body.home #cloudNews,body.home #cloudPartners{display:none!important}
+body:not(.home) #homeBack{display:block}
+#homeBack{display:none;width:100%;margin-bottom:10px}
+.home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
+.home-tile{min-height:104px;border:0;border-radius:16px;background:#fff;color:#111;box-shadow:0 3px 12px #0001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:900 .85rem inherit;font-family:inherit;cursor:pointer}
+.home-tile b{font-size:1.9rem;line-height:1.2}
+.home-row{width:100%;display:flex;justify-content:space-between;align-items:center;border-radius:14px;padding:12px 16px;margin-bottom:8px;font-family:inherit;font-weight:900;font-size:.95rem}
+</style>
+<script>
+(function () {
+  const dash = document.createElement("div");
+  dash.id = "homeDash";
+  const tiles = [
+    ["🧾", "فواتير المبيعات", () => openInvoicesArchiveModal()],
+    ["📥", "فواتير الشراء", () => openInventoryModal("purchases")],
+    ["🔐", "الخزنة", () => openSafeModal()],
+    ["👥", "العملاء", () => showCustomersView()],
+    ["🏭", "الموردين", () => openInventoryModal("suppliers")],
+    ["📦", "المخزن", () => openInventoryModal("stock")],
+    ["⬇️", "إذن قبض", () => { openVoucherModal(); setVoucherType("in"); }],
+    ["⬆️", "إذن صرف", () => { openVoucherModal(); setVoucherType("out"); }],
+    ["💸", "المصروفات", () => { openCustomerModal(); setEntryType("exp"); }],
+    ["📊", "تقرير اليوم", () => sendDailyPartnerReport()],
+    ["🔔", "الجديد", () => document.getElementById("cloudNews").click()],
+    ["🤝", "الشركاء", () => { const b = document.getElementById("cloudPartners"); if (b.style.display === "none") alert("إضافة الشركاء لصاحب المحل بس"); else b.click(); }]
+  ];
+  dash.innerHTML = `<div class="home-row" style="background:#fff;color:#111;"><span>فلوسنا بره</span><span id="homeDue" style="color:#b91c1c;"></span></div>
+    <button type="button" id="homeRemind" class="home-row" style="border:1.5px solid #f59e0b;background:#fffbeb;color:#92400e;"><span>🔔 تذكير العملاء (مواعيد النهارده)</span><span id="homeRemindCount"></span></button>
+    <div class="home-grid">${tiles.map((t, i) => `<button type="button" class="home-tile" data-i="${i}"><b>${t[0]}</b>${t[1]}</button>`).join("")}</div>
+    <button type="button" class="big-save-btn" id="homeNew" style="width:100%;margin-bottom:8px;">➕ فاتورة جديدة</button>`;
+  const box = document.querySelector(".container");
+  const back = document.createElement("button");
+  back.type = "button";
+  back.id = "homeBack";
+  back.className = "btn btn-ledger";
+  back.textContent = "⬅ رجوع للرئيسية";
+  box.prepend(dash, back);
+  dash.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => tiles[b.dataset.i][2]()));
+  dash.querySelector("#homeNew").onclick = () => openMarbleInvoiceModal();
+  window.showCustomersView = () => { document.body.classList.remove("home"); setFilter("all"); window.scrollTo(0, 0); };
+  dash.querySelector("#homeRemind").onclick = () => { document.body.classList.remove("home"); showDueCustomers(); };
+  back.onclick = () => { document.body.classList.add("home"); window.scrollTo(0, 0); };
+  function refresh() {
+    let owed = 0, due = 0;
+    const today = todayStr();
+    (appState.customers || []).forEach((c) => {
+      const r = calcCustomerTotals(c).remaining;
+      if (r > 0) owed += r;
+      if (r > 0 && c.nextReminderDate && c.nextReminderDate <= today) due++;
+    });
+    document.getElementById("homeDue").textContent = formatMoney(owed);
+    document.getElementById("homeRemindCount").textContent = due;
+  }
+  const render = renderAll;
+  renderAll = function () { render.apply(this, arguments); refresh(); };
+  const goHome = goHomeDashboard;
+  goHomeDashboard = function () { goHome.apply(this, arguments); document.body.classList.add("home"); };
+  document.body.classList.add("home");
+  refresh();
+})();
+</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
