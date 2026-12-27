@@ -8412,6 +8412,50 @@ document.addEventListener("keydown", (e) => {
   new MutationObserver(() => setTimeout(show, 0)).observe(modal, { attributes: true, attributeFilter: ["class", "style"] });
 })();
 </script>
+<script>
+function showNewsDetails(el) {
+  const old = el.querySelector(".news-more");
+  if (old) return old.remove();
+  const text = el.dataset.text, at = Number(el.dataset.at);
+  const fmt = (n) => Number(n || 0).toLocaleString("en-US");
+  const closest = (list) => list.sort((a, b) => Math.abs(madeAt(a) - at) - Math.abs(madeAt(b) - at))[0];
+  const amount = (text.match(/([\d,.]+) ج\.م$/) || [])[1];
+  const lines = [];
+  let cust = null, item = null;
+  if (/إذن (قبض|صرف)/.test(text)) {
+    item = closest((appState.vouchers || []).filter((v) => text.endsWith(` ${v.name}: ${fmt(v.amount)} ج.م`)));
+    if (item) {
+      lines.push(`الإذن رقم: ${item.no}`, `الاسم: ${item.name}`, item.phone ? `الموبايل: ${item.phone}` : "", `المبلغ: ${fmt(item.amount)} ج.م`, `الخزنة: ${item.method}`, item.reason ? `وذلك عن: ${item.reason}` : "", `التاريخ: ${item.date}`);
+      cust = appState.customers.find((c) => c.name === item.name);
+    }
+  } else {
+    cust = [...appState.customers].sort((a, b) => b.name.length - a.name.length).find((c) => text.includes(` ${c.name}:`) || text.endsWith(` ${c.name}`));
+    if (cust && amount) item = closest((cust.transactions || []).filter((t) => fmt(t.amount) === amount));
+    if (item && !text.startsWith("🗑️")) {
+      lines.push(`الزبون: ${cust.name}`, `المبلغ: ${fmt(item.amount)} ج.م`, `التاريخ: ${item.date}`, item.note ? `البيان: ${item.note}` : "", item.discount ? `الخصم: ${fmt(item.discount)} ج.م` : "");
+      (item.items || []).forEach((it, i) => lines.push(`${i + 1}) ${it.name} | ${it.mode === "m2" ? `${it.count} × ${it.length} × ${it.width} = ${it.areaM2} م²` : it.mode === "stair" ? `${it.count} درجة × ${it.length} = ${it.linM} م.ط` : `الكمية ${it.count}`} | السعر ${fmt(it.price)} | ${fmt(it.subtotal)} ج.م`));
+    } else item = null;
+    if (cust) {
+      const r = calcCustomerTotals(cust);
+      lines.push(r.credit > 0 ? `رصيده دلوقتي: له ${fmt(r.credit)} ج.م` : `فاضل عليه دلوقتي: ${fmt(r.remaining)} ج.م`);
+    }
+  }
+  if (!item) lines.unshift(text.startsWith("🗑️") ? "الحركة دي اتمسحت، بص في 🗑️ المحذوفات." : "تفاصيل الحركة دي مش موجودة دلوقتي (ممكن اتعدلت أو اتمسحت).");
+  const more = document.createElement("div");
+  more.className = "news-more";
+  more.style.cssText = "border-top:1.5px dashed var(--border);margin-top:6px;padding-top:6px;font-size:.85rem;line-height:1.9;";
+  more.innerHTML = lines.filter(Boolean).map((l) => `<div>${escapeHtml(l)}</div>`).join("");
+  if (cust) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn btn-ledger";
+    b.textContent = "📋 كشف الزبون";
+    b.onclick = (e) => { e.stopPropagation(); closeModal("newsModal"); openLedgerModal(cust.id); };
+    more.appendChild(b);
+  }
+  el.appendChild(more);
+}
+</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -8531,11 +8575,19 @@ document.addEventListener("keydown", (e) => {
     }
     const seen = Number(get("cloudSeen") || 0);
     let day = "";
-    const rows = (appState.activity || []).map((x) => {
+    const all = appState.activity || [];
+    const twin = (x) => {
+      const m = x.text.match(/^➕ (.*): دفعة (.*)$/) || x.text.match(/^🗑️ (.*): حذف دفعة (.*)$/);
+      if (!m) return false;
+      const head = x.text.startsWith("🗑️") ? "🗑️ حذف إذن " : "📄 إذن ";
+      return all.some((v) => v.at === x.at && v.by === x.by && v.text.startsWith(head) && v.text.endsWith(` ${m[1]}: ${m[2]}`));
+    };
+    const shown = all.filter((x) => !twin(x));
+    const rows = shown.map((x, n) => {
       const d = new Date(x.at), label = d.toDateString() === new Date().toDateString() ? "النهارده" : d.toLocaleDateString("en-GB");
       const head = label === day ? "" : `<div style="font-weight:900;margin:10px 0 4px;">${(day = label)}</div>`;
       const fresh = x.by !== email && x.at > seen;
-      return `${head}<div style="border:1.5px solid var(--border);border-radius:10px;padding:7px 10px;margin-bottom:6px;${fresh ? "background:#fef9c3;color:#111;" : ""}">${escapeHtml(x.text)}<div style="font-size:.72rem;opacity:.7;"><bdi>${escapeHtml(x.by.split("@")[0])}</bdi> • ${d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}</div></div>`;
+      return `${head}<div data-n="${n}" onclick="showNewsDetails(this)" data-text="${escapeHtml(x.text)}" data-at="${x.at}" style="cursor:pointer;border:1.5px solid var(--border);border-radius:10px;padding:7px 10px;margin-bottom:6px;${fresh ? "background:#fef9c3;color:#111;" : ""}">${escapeHtml(x.text)}<div style="font-size:.72rem;opacity:.7;"><bdi>${escapeHtml(x.by.split("@")[0])}</bdi> • ${d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}</div></div>`;
     }).join("");
     box.innerHTML = `<div class="modal"><div class="modal-header"><h2>🔔 الجديد</h2><button class="close-btn" onclick="closeModal('newsModal')">✕</button></div>${rows || "<p>لسه مفيش حركات جديدة.</p>"}</div>`;
     openModal("newsModal");
