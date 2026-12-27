@@ -1278,6 +1278,9 @@
 #vType button.active.in{background:#16a34a;color:#fff;}
 #vType button.active.out{background:#dc2626;color:#fff;}
 </style>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 </head>
 <body>
 
@@ -6708,6 +6711,7 @@ function setItemMode(mode) {
           appState.vouchers = Array.isArray(parsed.vouchers) ? parsed.vouchers : [];
           appState.cashMoves = Array.isArray(parsed.cashMoves) ? parsed.cashMoves : [];
           appState.savedItems = Array.isArray(parsed.savedItems) ? parsed.savedItems : [];
+          appState.codes = parsed.codes || {};
           syncSavedItemsFromHistory();
           closeModal("backupModal");
           closeModal("settingsModal");
@@ -8284,10 +8288,18 @@ function setItemMode(mode) {
 <script>
 (function () {
   const OWNER = "ahmedmahmudia10@gmail.com";
+  const login = () => {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    if (provider.setCustomParameters) provider.setCustomParameters({ prompt: "select_account" });
+    auth.signInWithPopup(provider).catch((e) => gateMsg("الدخول منجحش: " + e.code, true));
+  };
   const gateMsg = (t, btn) => {
     document.getElementById("cloudGate").style.display = "flex";
     document.getElementById("cloudGateMsg").textContent = t;
-    document.getElementById("cloudLogin").style.display = btn ? "" : "none";
+    const button = document.getElementById("cloudLogin");
+    button.style.display = btn ? "" : "none";
+    button.textContent = "الدخول بحساب جوجل";
+    button.onclick = login;
   };
   if (!window.firebase) return gateMsg("مفيش إنترنت. افتح البرنامج تاني لما النت يرجع.");
   firebase.initializeApp({
@@ -8449,9 +8461,6 @@ function setItemMode(mode) {
     openModal("accessModal");
   };
 
-  document.getElementById("cloudLogin").onclick = () =>
-    auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch((e) => gateMsg("الدخول منجحش: " + e.code, true));
-
   auth.onAuthStateChanged(async (user) => {
     if (stop) stop();
     ready = false;
@@ -8467,7 +8476,7 @@ function setItemMode(mode) {
       }
       await start();
     } catch (e) {
-      gateMsg("مقدرتش أفتح البيانات. اتأكد من النت، وإن إيميلك " + email + " مضاف.", true);
+      gateMsg("مقدرتش أفتح البيانات. اتأكد من النت، وإن إيميلك " + email + " مضاف. (" + (e.code || e.message) + ")", true);
       document.getElementById("cloudLogin").onclick = () => auth.signOut();
       document.getElementById("cloudLogin").textContent = "خروج وتجربة إيميل تاني";
     }
