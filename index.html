@@ -2839,6 +2839,7 @@
         appState.cashMoves = Array.isArray(loaded.cashMoves) ? loaded.cashMoves : [];
         appState.trashInvoices = Array.isArray(loaded.trashInvoices) ? loaded.trashInvoices : [];
         appState.codes = loaded.codes || {};
+        appState.activity = loaded.activity || [];
       }
       const initSearch = document.getElementById("searchInput");
       if (initSearch) initSearch.value = "";
@@ -8284,6 +8285,7 @@ function setItemMode(mode) {
 </div>
 <div id="cloudBar" style="display:none;position:fixed;right:12px;bottom:calc(92px + env(safe-area-inset-bottom, 0px));z-index:50;gap:6px;">
   <button type="button" id="cloudStatus" style="background:#0f172a;color:#fff;border:0;border-radius:999px;padding:10px 14px;font:800 .8rem inherit;">☁️</button>
+  <button type="button" id="cloudNews" style="background:#b45309;color:#fff;border:0;border-radius:999px;padding:10px 14px;font:800 .8rem inherit;">🔔 الجديد</button>
   <button type="button" id="cloudPartners" style="background:#0369a1;color:#fff;border:0;border-radius:999px;padding:10px 14px;font:800 .8rem inherit;">👥 الشركاء</button>
 </div>
 <script>
@@ -8315,7 +8317,7 @@ function setItemMode(mode) {
   const metaRef = db.doc("state/meta"), accessRef = db.doc("config/access");
   const chunkRef = (i) => db.doc("state/c" + i);
   const localSave = persistState;
-  const LISTS = ["customers", "savedItems", "purchaseInvoices", "stockAudits", "vouchers", "cashMoves", "trashInvoices"];
+  const LISTS = ["customers", "savedItems", "purchaseInvoices", "stockAudits", "vouchers", "cashMoves", "trashInvoices", "activity"];
   let role = null, email = "", ready = false, synced = "", queue = Promise.resolve(), stop = null;
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -8344,7 +8346,64 @@ function setItemMode(mode) {
     synced = JSON.stringify(appState);
     await localSave(false);
     renderAll();
+    badge();
     status("☁️ متزامن ✓");
+  }
+
+  function changes(a, b) {
+    const out = [];
+    const money = (n) => `${Number(n || 0).toLocaleString("en-US")} ج.م`;
+    const byId = (list) => new Map((list || []).map((x) => [x.id, x]));
+    const kind = { invoice: "فاتورة / مبلغ عليه", payment: "دفعة", discount: "خصم" };
+    const diff = (x, y, added, edited, removed) => {
+      const before = byId(x), after = byId(y);
+      after.forEach((v, id) => {
+        const old = before.get(id);
+        if (!old) added(v);
+        else if (edited && JSON.stringify(old) !== JSON.stringify(v)) edited(v);
+      });
+      before.forEach((v, id) => { if (!after.has(id) && removed) removed(v); });
+    };
+    const txs = (name, x, y) => diff(x, y,
+      (t) => out.push(`➕ ${name}: ${kind[t.type] || "حركة"} ${money(t.amount)}`),
+      (t) => out.push(`✏️ ${name}: تعديل ${kind[t.type] || "حركة"} ${money(t.amount)}`),
+      (t) => out.push(`🗑️ ${name}: حذف ${kind[t.type] || "حركة"} ${money(t.amount)}`));
+    const old = byId(a.customers);
+    diff(a.customers, b.customers,
+      (c) => { out.push(`👤 زبون جديد: ${c.name}`); txs(c.name, [], c.transactions); },
+      (c) => txs(c.name, old.get(c.id).transactions, c.transactions),
+      (c) => out.push(`🗑️ حذف الزبون: ${c.name}`));
+    const voucher = (v) => `${v.type === "in" ? "إذن قبض من" : "إذن صرف لـ"} ${v.name}: ${money(v.amount)}`;
+    diff(a.vouchers, b.vouchers, (v) => out.push(`📄 ${voucher(v)}`), null, (v) => out.push(`🗑️ حذف ${voucher(v)}`));
+    diff(a.purchaseInvoices, b.purchaseInvoices, () => out.push("📥 فاتورة شراء جديدة"), () => out.push("✏️ تعديل فاتورة شراء"), () => out.push("🗑️ حذف فاتورة شراء"));
+    return out;
+  }
+
+  const unseen = () => (appState.activity || []).filter((x) => x.by !== email && x.at > Number(get("cloudSeen") || 0)).length;
+  function badge() {
+    const n = unseen();
+    document.getElementById("cloudNews").textContent = n ? `🔔 الجديد (${n})` : "🔔 الجديد";
+  }
+  function openNews() {
+    let box = document.getElementById("newsModal");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "newsModal";
+      box.className = "modal-backdrop";
+      document.body.appendChild(box);
+    }
+    const seen = Number(get("cloudSeen") || 0);
+    let day = "";
+    const rows = (appState.activity || []).map((x) => {
+      const d = new Date(x.at), label = d.toDateString() === new Date().toDateString() ? "النهارده" : d.toLocaleDateString("en-GB");
+      const head = label === day ? "" : `<div style="font-weight:900;margin:10px 0 4px;">${(day = label)}</div>`;
+      const fresh = x.by !== email && x.at > seen;
+      return `${head}<div style="border:1.5px solid var(--border);border-radius:10px;padding:7px 10px;margin-bottom:6px;${fresh ? "background:#fef9c3;color:#111;" : ""}">${escapeHtml(x.text)}<div style="font-size:.72rem;opacity:.7;"><bdi>${escapeHtml(x.by.split("@")[0])}</bdi> • ${d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}</div></div>`;
+    }).join("");
+    box.innerHTML = `<div class="modal"><div class="modal-header"><h2>🔔 الجديد</h2><button class="close-btn" onclick="closeModal('newsModal')">✕</button></div>${rows || "<p>لسه مفيش حركات جديدة.</p>"}</div>`;
+    openModal("newsModal");
+    set("cloudSeen", Date.now());
+    badge();
   }
 
   async function upload() {
@@ -8356,8 +8415,14 @@ function setItemMode(mode) {
     }
     set("cloudPending", "1");
     status("⏳ بيترفع...");
+    const next_ = { ...appState };
+    if (synced) {
+      const fresh = changes(JSON.parse(synced), appState).map((t) => ({ at: Date.now(), by: email, text: t }));
+      next_.activity = fresh.concat(appState.activity || []).slice(0, 200);
+    }
+    const body = JSON.stringify(next_);
     const size = 200000, parts = [];
-    for (let i = 0; i < text.length; i += size) parts.push(text.slice(i, i + size));
+    for (let i = 0; i < body.length; i += size) parts.push(body.slice(i, i + size));
     try {
       const next = await db.runTransaction(async (tx) => {
         const meta = (await tx.get(metaRef)).data();
@@ -8367,7 +8432,9 @@ function setItemMode(mode) {
         return rev + 1;
       });
       rev = next;
-      synced = text;
+      if (next_.activity) appState.activity = next_.activity;
+      synced = body;
+      badge();
       set("cloudRev", rev);
       set("cloudPending", "");
       status("☁️ متزامن ✓");
@@ -8419,6 +8486,9 @@ function setItemMode(mode) {
     document.getElementById("cloudGate").style.display = "none";
     document.getElementById("cloudBar").style.display = "flex";
     document.getElementById("cloudPartners").style.display = role === "owner" ? "" : "none";
+    document.getElementById("cloudNews").onclick = openNews;
+    badge();
+    if (unseen()) openNews();
     stop = metaRef.onSnapshot((snap) => {
       const meta = snap.data();
       if (!meta || snap.metadata.hasPendingWrites) return;
