@@ -1644,6 +1644,7 @@
         <button type="button" id="btnSaveMarbleInvoice" class="big-save-btn" style="flex:1;margin-top:0;" onclick="saveMarbleInvoice()">
           💾 حفظ الفاتورة الآن
         </button>
+        <button type="button" id="btnSaveQuote" class="btn" style="background:#0369a1;color:#fff;font-weight:900;border-radius:14px;" onclick="saveQuote()">📝 عرض سعر بس</button>
         <button type="button" id="btnDeleteCurrentInvoice" class="btn" style="display:none;background:#dc2626;color:#fff;padding:14px 16px;font-size:1rem;font-weight:900;border-radius:14px;white-space:nowrap;" onclick="deleteCurrentEditingInvoice()" title="نقل هذه الفاتورة إلى سلة المحذوفات">
           🗑️ نقل للمحذوفات
         </button>
@@ -1652,7 +1653,6 @@
   </div>
 
   <!-- Modal 2: Add / Edit Customer -->
-  <button type="button" id="partnerFab" onclick="openPartnerMenu()" style="position:fixed;left:12px;bottom:calc(92px + env(safe-area-inset-bottom, 0px));z-index:50;background:#16a34a;color:#fff;border:2px solid #fff;border-radius:999px;padding:12px 18px;font-family:inherit;font-weight:900;font-size:0.95rem;box-shadow:0 4px 14px rgba(0,0,0,.3);">📤 للشركاء</button>
 <div id="customerModal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'customerModal')">
     <div class="modal">
       <div class="modal-header">
@@ -2287,7 +2287,7 @@
         </div>
         <div class="form-group">
           <label>المبلغ (ج.م)</label>
-          <input type="number" onfocus="document.getElementById('vSuggest').innerHTML=''" id="vAmount" class="form-control" min="0.01" step="any" inputmode="decimal" required />
+          <input type="number" onfocus="document.getElementById('vSuggest').innerHTML=''" id="vAmount" oninput="updateVoucherHint()" class="form-control" min="0.01" step="any" inputmode="decimal" required />
           <div id="vSafeLabel" style="margin:12px 0 6px;font-weight:900;"></div>
           <div id="vPayBox" onclick="showVoucherSafe()"></div>
         </div>
@@ -2300,6 +2300,7 @@
           <input type="date" id="vDate" class="form-control" required />
         </div>
         <div id="vHint" style="font-size:.85rem;font-weight:800;color:#0369a1;margin-bottom:8px;"></div>
+        <div id="vAcc" style="display:none;background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:10px;margin-bottom:10px;font-weight:800;font-size:.9rem;"></div>
         <button type="submit" class="big-save-btn">💾 حفظ الإذن</button>
       </form>
       <div id="vList" style="margin-top:12px;"></div>
@@ -2419,6 +2420,7 @@
         <h2>🧾 فواتير البيع</h2>
         <div style="display:flex;align-items:center;gap:6px;">
           <button type="button" class="btn btn-tx" style="padding:7px 11px;font-size:0.82rem;" onclick="closeModal('invoicesArchiveModal');openMarbleInvoiceModal()">➕ فاتورة بيع جديدة</button>
+          <button type="button" class="btn btn-ledger" style="padding:7px 11px;font-size:0.82rem;" onclick="closeModal('invoicesArchiveModal');openQuotes()">📝 عروض السعر</button>
           <button class="close-btn" onclick="closeModal('invoicesArchiveModal')">✕</button>
         </div>
       </div>
@@ -2440,6 +2442,7 @@
           <button class="close-btn" onclick="closeModal('trashModal')">✕</button>
         </div>
       </div>
+      <div id="trashVouchers"></div>
       <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 11px;font-size:0.8rem;color:#991b1b;margin-bottom:10px;font-weight:700;">
         الفواتير هنا مستبعدة تماماً من الأرصدة والمخزون. يمكنك استرجاع أي فاتورة في أي وقت أو حذفها نهائياً.
       </div>
@@ -2989,7 +2992,7 @@
       appState.customers.forEach((c) => (c.transactions || []).filter((t) => t.date === day).forEach((t) => {
         const amount = Number(t.amount || 0);
         const opening = t.opening || t.note === "رصيد افتتاحي";
-        if (t.type === "invoice" && !opening) add(sales, "sales", c.name, amount);
+        if (t.type === "invoice" && !opening && !t.voucher) add(sales, "sales", c.name, amount);
         if (t.type === "payment") add(paid, "paid", c.name, amount);
         add(discounts, "discounts", c.name, t.type === "discount" ? amount : Number(t.discount || 0));
       }));
@@ -3050,7 +3053,7 @@
       const today = todayStr();
       const log = c && c.lastReminder ? c.lastReminder : null;
       if (log && log.date === today) {
-        return { sentToday: true, time: log.time || "", channel: log.channel || "واتساب" };
+        return { sentToday: true, time: (log.time || "") + (log.by ? " • " + log.by : ""), channel: log.channel || "واتساب" };
       }
       return { sentToday: false, time: "", channel: "" };
     }
@@ -3064,7 +3067,7 @@
       const sentDate = new Date(log.date + "T00:00:00");
       const diffDays = Math.round((today - sentDate) / 86400000);
       let label = "";
-      if (diffDays <= 0) label = "آخر تذكير: النهاردة" + (log.time ? ` (${log.time})` : "");
+      if (diffDays <= 0) label = "آخر تذكير: النهاردة" + (log.time ? ` (${log.time})` : "") + (log.by ? ` • ${escapeHtml(log.by)}` : "");
       else if (diffDays === 1) label = "آخر تذكير: من يوم";
       else if (diffDays === 2) label = "آخر تذكير: من يومين";
       else if (diffDays >= 3 && diffDays <= 10) label = `آخر تذكير: من ${diffDays} أيام`;
@@ -3085,10 +3088,21 @@
       c.lastReminder = {
         date: todayStr(),
         time: formatTimeNow(),
-        channel
+        channel,
+        by: window.cloudName || ""
       };
       renderAll();
       await persistState(false);
+    }
+
+    // تنبيه لو حد بعت للزبون النهارده، وبعدها نسجل التذكير على طول
+    let reminderBefore = null;
+    function logReminder(c) {
+      const info = getTodayReminderInfo(c);
+      if (info.sentToday && !confirm(`⚠️ ${c.name} اتبعتله تذكير النهارده (${info.time}). تبعت تاني؟`)) return false;
+      reminderBefore = c.lastReminder || null;
+      markReminderSentToday(c.id, "واتساب");
+      return true;
     }
 
     async function clearReminderToday(custId) {
@@ -3294,6 +3308,8 @@
     }
 
     function openMarbleInvoiceModal(presetCustId = null) {
+      pendingQuoteId = null;
+      document.getElementById("btnSaveQuote").style.display = "";
       editingInvoiceContext = null;
       currentInvoiceItems = [];
       document.getElementById("marbleInvoiceModalTitle").textContent = "🧾 فاتورة رخام جديدة";
@@ -3332,6 +3348,8 @@
     }
 
     function openEditInvoice(custId, txId) {
+      pendingQuoteId = null;
+      document.getElementById("btnSaveQuote").style.display = "none";
       const cust = appState.customers.find((x) => x.id === custId);
       if (!cust) return;
       const txs = cust.transactions || [];
@@ -3406,6 +3424,89 @@
       openModal("marbleInvoiceModal");
     }
 
+    // ===== عروض السعر: برّه الحسابات =====
+    let pendingQuoteId = null;
+
+    async function saveQuote() {
+      const name = document.getElementById("invCustName").value.trim();
+      if (!name) return alert("من فضلك اكتب اسم الزبون");
+      if (!currentInvoiceItems.length) return alert("من فضلك أضف صنف واحد على الأقل");
+      const { gross, discount, net } = invoiceNumbers();
+      if (discount < 0 || discount > gross) return alert("الخصم لازم يكون أقل من أو يساوي الإجمالي");
+      const q = {
+        id: pendingQuoteId || "q_" + Date.now(),
+        name,
+        phone: document.getElementById("invCustPhone").value.trim(),
+        date: document.getElementById("invDate").value || todayStr(),
+        note: document.getElementById("invNote").value.trim(),
+        items: JSON.parse(JSON.stringify(currentInvoiceItems)),
+        discount,
+        amount: net
+      };
+      appState.quotes = [q].concat((appState.quotes || []).filter((x) => x.id !== q.id));
+      pendingQuoteId = null;
+      closeModal("marbleInvoiceModal");
+      openQuotes();
+      await persistState(true);
+      showToast("📝 اتحفظ عرض السعر من غير ما يدخل الحسابات");
+    }
+
+    const quoteLine = (it) => {
+      const size = it.mode === "stair" ? `${it.count} درجة × ${stairDims(it)}` : it.mode === "m2" ? `${it.count} × ${it.length}×${it.width} = ${it.areaM2} م²` : `كمية ${it.count}`;
+      return `• ${it.name} (${size}) السعر ${formatMoney(it.price)} = ${formatMoney(it.subtotal)}`;
+    };
+
+    function openQuotes() {
+      let box = document.getElementById("quotesModal");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "quotesModal";
+        box.className = "modal-backdrop";
+        document.body.appendChild(box);
+      }
+      const list = appState.quotes || [];
+      box.innerHTML = `<div class="modal"><div class="modal-header"><h2>📝 عروض السعر</h2><button class="close-btn" onclick="closeModal('quotesModal')">✕</button></div>
+        ${list.map((q) => `<div class="ledger-box-card" style="margin-bottom:9px;">
+          <strong>👤 ${escapeHtml(q.name)}</strong> • ${q.date}
+          <div style="font-size:.8rem;margin:6px 0;">${q.items.map((it) => escapeHtml(quoteLine(it))).join("<br/>")}
+          ${q.discount > 0 ? `<br/>الخصم: ${formatMoney(q.discount)}` : ""}${q.note ? `<br/>📝 ${escapeHtml(q.note)}` : ""}</div>
+          <div style="font-weight:900;margin-bottom:6px;">الإجمالي: ${formatMoney(q.amount)} ج.م</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-tx" onclick="useQuote('${q.id}')">✅ دخّله في الحساب</button>
+            <button type="button" class="btn btn-wa" onclick="shareQuote('${q.id}')">واتساب</button>
+            <button type="button" class="btn" style="background:#fee2e2;color:#dc2626;" onclick="deleteQuote('${q.id}')">حذف</button>
+          </div></div>`).join("") || '<div class="empty-state" style="padding:20px;">مفيش عروض سعر</div>'}</div>`;
+      openModal("quotesModal");
+    }
+
+    function useQuote(id) {
+      const q = (appState.quotes || []).find((x) => x.id === id);
+      if (!q) return;
+      closeModal("quotesModal");
+      openMarbleInvoiceModal();
+      pendingQuoteId = id;
+      document.getElementById("invCustName").value = q.name;
+      document.getElementById("invCustPhone").value = q.phone;
+      document.getElementById("invNote").value = q.note;
+      document.getElementById("invDiscount").value = q.discount || "";
+      currentInvoiceItems = JSON.parse(JSON.stringify(q.items));
+      renderInvoiceItemsTable();
+    }
+
+    function shareQuote(id) {
+      const q = (appState.quotes || []).find((x) => x.id === id);
+      if (!q) return;
+      openWhatsAppChat(q.phone, [`${appState.settings.shopName} - عرض سعر`, `الزبون: ${q.name}`, `التاريخ: ${q.date}`, ...q.items.map(quoteLine),
+        q.discount > 0 ? `الخصم: ${formatMoney(q.discount)}` : "", `قيمة العرض: ${formatMoney(q.amount)} ج.م`].filter(Boolean).join("\n"));
+    }
+
+    async function deleteQuote(id) {
+      if (!confirm("حذف عرض السعر ده؟")) return;
+      appState.quotes = (appState.quotes || []).filter((x) => x.id !== id);
+      openQuotes();
+      await persistState(true);
+    }
+
     function openInvoicesArchiveModal() {
       const searchEl = document.getElementById("invArchiveSearch");
       if (searchEl) searchEl.value = "";
@@ -3427,7 +3528,7 @@
       const allInvoices = [];
       (appState.customers || []).forEach((c) => {
         (c.transactions || []).forEach((t) => {
-          if (t.type !== "invoice") return;
+          if (t.type !== "invoice" || t.voucher) return;
           const itemsNames = (t.items || []).map((it) => it.name).join(" ");
           const hay = `${c.name} ${c.phone || ""} ${t.date || ""} ${t.note || ""} ${itemsNames}`.toLowerCase();
           if (q && !hay.includes(q)) return;
@@ -3455,19 +3556,42 @@
       listEl.innerHTML = allInvoices.map(({ custId, custName, custPhone, tx }, idx) => {
         const itemsCount = (tx.items || []).length;
         const itemsPreview = itemsCount > 0
-          ? tx.items.map((it) => it.mode === "stair"
- ? `• ${escapeHtml(it.name)} (${it.count} درجة × ${it.length} = ${it.linM}م.ط)`
- : it.mode === "m2"
-              ? `• ${escapeHtml(it.name)} (${it.count} × ${it.length}×${it.width} = ${it.areaM2}م²)`
-              : `• ${escapeHtml(it.name)} (كمية ${it.count})`
-            ).join("<br/>")
+          ? tx.items.map((it) => {
+              const size = it.mode === "stair" ? `${it.count} درجة × ${stairDims(it)} = ${it.linM} م.ط`
+                : it.mode === "m2" ? `${it.count} × ${it.length}×${it.width} = ${it.areaM2} م²`
+                : `كمية ${it.count}`;
+              return `<div style="padding:3px 0;">• <strong>${escapeHtml(it.name)}</strong> (${size})<br/>السعر: ${formatMoney(it.price)} — الإجمالي: <strong>${formatMoney(it.subtotal)}</strong></div>`;
+            }).join("")
           : escapeHtml(tx.note || "قيد حساب");
+
+        const cust = appState.customers.find((c) => c.id === custId);
+        const txs = cust.transactions || [];
+        const next = txs[txs.indexOf(tx) + 1];
+        const pay = next && next.type === "payment" && (next.note || "").startsWith("دفعة مع الفاتورة") ? next : null;
+        const paid = pay ? Number(pay.amount || 0) : 0;
+        const method = pay ? ((pay.note.match(/\((.+)\)/) || [])[1] || "") : "";
+        const discount = Number(tx.discount || 0);
+        const names = (tx.items || []).map((it) => it.name).join(" + ");
+        const userNote = itemsCount > 0 && (tx.note || "").startsWith(names + " (") ? tx.note.slice(names.length + 2, -1) : "";
+        const sumM2 = (tx.items || []).reduce((s, it) => s + (it.mode === "m2" ? Number(it.areaM2 || 0) : 0), 0);
+        const sumLin = (tx.items || []).reduce((s, it) => s + (it.mode === "stair" ? Number(it.linM || 0) : 0), 0);
+        const details = [
+          sumM2 > 0 ? `إجمالي المتر المربع: ${sumM2.toFixed(3)} م²` : "",
+          sumLin > 0 ? `إجمالي المتر الطولي: ${sumLin.toFixed(2)} م.ط` : "",
+          discount > 0 ? `قبل الخصم: ${formatMoney(Number(tx.amount) + discount)}` : "",
+          discount > 0 ? `الخصم: ${formatMoney(discount)}` : "",
+          `صافي الفاتورة: <strong>${formatMoney(tx.amount)}</strong>`,
+          `المدفوع مع الفاتورة: <strong>${formatMoney(paid)}</strong>${method ? " (" + escapeHtml(method) + ")" : ""}`,
+          `الباقي من الفاتورة: <strong>${formatMoney(Number(tx.amount) - paid)}</strong>`,
+          `المتبقي الكلي على الزبون: <strong style="color:var(--danger);">${formatMoney(calcCustomerTotals(cust).remaining)}</strong>`,
+          userNote ? `📝 ملاحظة: ${escapeHtml(userNote)}` : ""
+        ].filter(Boolean).join("<br/>");
 
         return `
           <div class="ledger-box-card is-due" style="margin-bottom:9px;">
             <div class="ledger-box-top">
               <div>
-                <strong>#${idx + 1} • 👤 ${escapeHtml(custName)}</strong>
+                <strong>#${idx + 1} • 👤 ${escapeHtml(custName)}</strong>${tx.by ? `<div style="font-size:.72rem;color:var(--muted);">✍️ ${escapeHtml(tx.by)}</div>` : ""}
                 <div style="font-size:0.76rem;color:var(--muted);">📅 ${tx.date || "-"} ${custPhone ? "• 📱 " + escapeHtml(custPhone) : ""}</div>
               </div>
               <span class="ledger-box-amt due">${formatMoney(tx.amount)}</span>
@@ -3475,6 +3599,7 @@
             <div style="font-size:0.8rem;color:#334155;margin:6px 0;padding:6px 8px;background:#f8fafc;border-radius:8px;border:1px dashed #cbd5e1;">
               ${itemsPreview}
             </div>
+            <div style="font-size:0.8rem;color:#334155;margin-bottom:6px;">${details}</div>
             <div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px;">
               <button type="button" class="btn btn-cal" style="padding:6px 10px;font-size:0.78rem;" onclick="closeModal('invoicesArchiveModal');openEditInvoice('${custId}','${tx.id}')">✏️ تعديل</button>
               <button type="button" class="btn" style="background:#fee2e2;color:#dc2626;padding:6px 10px;font-size:0.78rem;font-weight:800;" onclick="deleteInvoiceFromArchive('${custId}','${tx.id}')">🗑️ حذف</button>
@@ -3568,7 +3693,66 @@
       renderTrashModal();
     }
 
+    function renderTrashVouchers() {
+      const box = document.getElementById("trashVouchers");
+      const list = appState.trashVouchers || [];
+      box.innerHTML = list.length ? `<h3>🧾 أذون وحركات وزباين ممسوحين (${list.length})</h3>` + list.map((x) => {
+        if (x.cust) return `<div class="ledger-box-card" style="margin-bottom:8px;"><strong>👤 ${escapeHtml(x.cust.name)} • ${(x.cust.transactions || []).length} حركة</strong>
+          <div style="font-size:.78rem;">اتمسح ${x.at}</div>
+          <button type="button" class="btn btn-tx" onclick="restoreVoucher('${x.id}')">↩️ استرجاع</button></div>`;
+        const c = appState.customers.find((k) => k.id === x.custId);
+        const title = x.v ? `${vTitle(x.v)} • ${escapeHtml(x.v.name)}` : `${x.tx.type === "payment" ? "دفعة" : x.tx.type === "discount" ? "خصم" : "مبلغ عليه"} • ${escapeHtml(c ? c.name : "")}`;
+        return `<div class="ledger-box-card" style="margin-bottom:8px;"><strong>${title} • ${formatMoney((x.v || x.tx).amount)}</strong>
+          <div style="font-size:.78rem;">تاريخها ${(x.v || x.tx).date} • اتمسحت ${x.at}</div>
+          <button type="button" class="btn btn-tx" onclick="restoreVoucher('${x.id}')">↩️ استرجاع</button></div>`;
+      }).join("") : "";
+    }
+
+    async function restoreVoucher(id) {
+      const x = (appState.trashVouchers || []).find((k) => k.id === id);
+      if (!x) return;
+      if (x.cust) {
+        const same = appState.customers.find((k) => k.name === x.cust.name);
+        if (same) {
+          if (!confirm(`فيه زبون بنفس الاسم "${same.name}". أضم الحسابين على بعض؟`)) return;
+          same.transactions = (same.transactions || []).concat(x.cust.transactions || []);
+          (appState.vouchers || []).forEach((v) => { if (v.custId === x.cust.id) v.custId = same.id; });
+          appState.trashVouchers.forEach((k) => {
+            if (k.custId === x.cust.id) k.custId = same.id;
+            if (k.v && k.v.custId === x.cust.id) k.v.custId = same.id;
+          });
+        } else appState.customers.unshift(x.cust);
+        appState.trashVouchers = appState.trashVouchers.filter((k) => k.id !== id);
+        renderTrashModal();
+        renderAll();
+        await persistState(true);
+        return showToast("↩️ الزبون رجع بحسابه");
+      }
+      const v = x.v;
+      const custId = v ? v.custId : x.custId;
+      const c = appState.customers.find((k) => k.id === custId);
+      if (custId && !c) return alert("الزبون نفسه اتمسح، مقدرش أرجع الحركة.");
+      if (x.tx) c.transactions = (c.transactions || []).concat(x.tx);
+      if (v) {
+        if (appState.vouchers.some((k) => k.type === v.type && k.no === v.no)) v.no = Math.max(...appState.vouchers.filter((k) => k.type === v.type).map((k) => k.no)) + 1;
+        v.alloc = (v.alloc || []).map((a) => {
+          const p = (appState.purchaseInvoices || []).find((k) => k.id === a.id);
+          if (!p) return a;
+          const amount = Math.min(a.amount, Math.max(0, Number(p.totalAmount || 0) - Number(p.paidAmount || 0)));
+          p.paidAmount = Math.round((Number(p.paidAmount || 0) + amount) * 100) / 100;
+          return { id: a.id, amount };
+        });
+        appState.vouchers.unshift(v);
+      }
+      appState.trashVouchers = appState.trashVouchers.filter((k) => k.id !== id);
+      renderTrashModal();
+      renderAll();
+      await persistState(true);
+      showToast("↩️ رجعت");
+    }
+
     function renderTrashModal() {
+      renderTrashVouchers();
       appState.trashInvoices = Array.isArray(appState.trashInvoices) ? appState.trashInvoices : [];
       const list = appState.trashInvoices;
       const saleCnt = list.filter((x) => x.kind === "sale").length;
@@ -4232,6 +4416,10 @@ function setItemMode(mode) {
       }
 
       invTx.discount = discount;
+      if (pendingQuoteId) {
+        appState.quotes = (appState.quotes || []).filter((x) => x.id !== pendingQuoteId);
+        pendingQuoteId = null;
+      }
       syncSavedItemsFromHistory();
       closeModal("marbleInvoiceModal");
       renderAll();
@@ -4888,6 +5076,7 @@ function setItemMode(mode) {
         if (payMethods) lines.push(payMethods);
       }
       lines.push(`شكراً لتعاونكم.`);
+      if (remaining > 0 && !logReminder(c)) return;
       openWhatsAppChat(c.phone, lines.join("\n"));
     }
 
@@ -4969,6 +5158,7 @@ function setItemMode(mode) {
         </div>
 
         <button type="button" class="btn btn-wa" style="width:100%;padding:13px;margin-bottom:8px;background:#0f766e;" onclick="sendCustomerToPartners('${c.id}')">📤 ابعت للشركاء</button>
+        <button type="button" class="btn btn-ledger" style="width:100%;padding:13px;margin-bottom:8px;" onclick="setPromise('${c.id}')">🤝 وعد بالدفع${c.promise ? " (" + c.promise.date + ")" : ""}</button>
         <div class="grid-3">
           <button type="button" class="btn btn-inv-new" style="padding:9px 6px;font-size:0.82rem;" onclick="closeModal('customerDetailModal');openMarbleInvoiceModal('${c.id}')">🧾 فاتورة</button>
           <button type="button" class="btn btn-ledger" style="padding:9px 6px;font-size:0.82rem;" onclick="closeModal('customerDetailModal');openLedgerModal('${c.id}')">📋 الكشف</button>
@@ -5115,10 +5305,12 @@ function setItemMode(mode) {
 
     async function deleteCustomer(custId) {
       if (!confirm("هل أنت متأكد من حذف هذا الزبون وجميع فواتيره؟")) return;
+      const gone = appState.customers.find((c) => c.id === custId);
+      if (gone) appState.trashVouchers = [{ id: "tv_" + Date.now(), at: todayStr(), cust: gone }].concat(appState.trashVouchers || []);
       appState.customers = appState.customers.filter((c) => c.id !== custId);
       renderAll();
       await persistState(true);
-      showToast("🗑️ تم حذف الزبون");
+      showToast("🗑️ الزبون راح سلة المحذوفات");
     }
 
     function setTxType(type) {
@@ -5450,6 +5642,12 @@ function setItemMode(mode) {
     }
 
     function dismissPendingReminder() {
+      const c = pendingReminderConfirm && appState.customers.find((x) => x.id === pendingReminderConfirm.custId);
+      if (c) {
+        c.lastReminder = reminderBefore;
+        renderAll();
+        persistState(false);
+      }
       pendingReminderConfirm = null;
       closeModal("pendingReminderModal");
       showToast("ℹ️ لم يتم احتساب التذكير كمرسَل");
@@ -5459,6 +5657,7 @@ function setItemMode(mode) {
       const c = appState.customers.find((x) => x.id === custId);
       if (!c) return;
 
+      if (!logReminder(c)) return;
       const msg = buildCustomerReminderMsg(c);
       openWhatsAppChat(c.phone, msg);
 
@@ -5580,7 +5779,15 @@ function setItemMode(mode) {
         return;
       }
 
+      const linked = (appState.vouchers || []).find((v) => v.txId === txId);
+      if (linked) {
+        await deleteVoucher(linked.id);
+        openLedgerModal(custId);
+        return;
+      }
+
       if (!confirm("حذف هذه الحركة من كشف الحساب؟")) return;
+      appState.trashVouchers = [{ id: "tv_" + Date.now(), at: todayStr(), custId, tx }].concat(appState.trashVouchers || []);
       c.transactions = (c.transactions || []).filter((t) => t.id !== txId);
       openLedgerModal(custId);
       renderAll();
@@ -5618,6 +5825,7 @@ function setItemMode(mode) {
         payMethods ? `\n${payMethods}` : ""
       ].filter(Boolean).join("\n");
 
+      if (remaining > 0 && !logReminder(c)) return;
       openWhatsAppChat(c.phone, msg);
     }
 
@@ -7424,6 +7632,15 @@ function setItemMode(mode) {
         items: JSON.parse(JSON.stringify(currentPurchaseItems))
       });
 
+      const pur = appState.purchaseInvoices[0];
+      (appState.vouchers || []).filter((v) => v.name === supplier).forEach((v) => {
+        const part = Math.min(voucherCredit(v), Math.max(0, pur.totalAmount - pur.paidAmount));
+        if (part > 0) {
+          pur.paidAmount = Math.round((pur.paidAmount + part) * 100) / 100;
+          v.alloc = (v.alloc || []).concat({ id: pur.id, amount: part });
+          alert(`اتخصم ${formatMoney(part)} ج.م من رصيدك القديم عند ${supplier}`);
+        }
+      });
       syncSavedItemsFromHistory();
       renderSavedItemsSuggestions();
       closeModal("purchaseInvoiceModal");
@@ -7801,8 +8018,26 @@ function setItemMode(mode) {
       const name = document.getElementById("vName").value.trim();
       let txt = "";
       if (name && vType === "in") txt = vCustomer(name) ? "هيتخصم من حساب الزبون" : "الاسم مش زبون مسجل — هيتحفظ إذن بس";
-      if (name && vType === "out") txt = vSupplierInvoices(name).length ? "هيتخصم من حساب المورد" : "هيتحفظ إذن صرف (مصروف) بس";
+      if (name && vType === "out") txt = isSupplierName(name) ? "هيتخصم من حساب المورد" : vCustomer(name) ? "هيتسجل على حساب الزبون" : "هيتحفظ إذن صرف (مصروف) بس";
       document.getElementById("vHint").textContent = txt;
+      showVoucherAccount(name);
+    }
+
+    function showVoucherAccount(name) {
+      const box = document.getElementById("vAcc");
+      const amount = Math.max(0, Number(document.getElementById("vAmount").value || 0));
+      const picked = vPicked && (appState.customers || []).find((x) => x.id === vPicked.id);
+      const c = name ? picked || vCustomer(name) : null;
+      const isSup = vType === "out" && isSupplierName(name);
+      const a = name ? voucherAccount(vType, name, isSup ? null : c) : null;
+      box.style.display = a ? "block" : "none";
+      if (!a) return;
+      const [due, adv] = a.kind === "sup" ? ["ليه", "لينا عنده"] : ["عليه", "له"];
+      const bal = (n) => n > 0.004 ? `${due} ${formatMoney(n)} ج.م` : n < -0.004 ? `${adv} ${formatMoney(-n)} ج.م` : "خالص ✓";
+      const after = a.prev + (a.kind === "cust" && vType === "out" ? amount : -amount);
+      box.innerHTML = `<div>الحساب السابق: ${bal(a.prev)}</div>
+        <div>${vType === "in" ? "المقبوض" : "المصروف"}: ${formatMoney(amount)} ج.م</div>
+        <div style="color:#1e3a8a;">الحساب اللاحق: ${bal(after)}</div>`;
     }
 
     async function saveVoucher(e) {
@@ -7820,18 +8055,20 @@ function setItemMode(mode) {
         reason: document.getElementById("vReason").value.trim(),
         date: document.getElementById("vDate").value || todayStr()
       };
-      const c = v.type === "in" ? (vPicked && appState.customers.find((x) => x.id === vPicked.id)) || vCustomer(name) : null;
+      const isSup = v.type === "out" && isSupplierName(name);
+      const c = isSup ? null : (vPicked && appState.customers.find((x) => x.id === vPicked.id)) || vCustomer(name);
       const owner = c || vCustomer(name);
       if (owner && v.phone) owner.phone = v.phone;
       v.acc = voucherAccount(v.type, name, c);
-      if (v.acc) v.acc.after = v.acc.prev - (v.acc.kind === "cust" ? amount : Math.min(amount, Math.max(0, v.acc.prev)));
+      if (v.acc) v.acc.after = v.acc.prev + (c && v.type === "out" ? amount : -amount);
       if (c) {
         v.custId = c.id;
         v.txId = "tx_" + v.id;
         c.transactions = c.transactions || [];
-        c.transactions.push({ id: v.txId, type: "payment", amount, date: v.date, note: `${vTitle(v)} (${v.method})` });
+        c.transactions.push({ id: v.txId, type: v.type === "in" ? "payment" : "invoice", ...(v.type === "out" ? { voucher: true } : {}), amount, date: v.date, note: `${vTitle(v)} (${v.method})` });
       }
-      if (v.type === "out") {
+      if (isSup) {
+        v.supplier = true;
         let left = amount;
         v.alloc = [];
         vSupplierInvoices(name).slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach((p) => {
@@ -7856,7 +8093,7 @@ function setItemMode(mode) {
       document.getElementById("vList").innerHTML = (appState.vouchers || []).map((v) => `
         <div class="ledger-box-card ${v.type === "in" ? "is-paid" : "is-due"}" style="margin-bottom:8px;">
           <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"><strong>${vTitle(v)}</strong><strong><bdi>${formatMoney(v.amount)} ج</bdi></strong></div>
-          <div style="font-size:.8rem;color:var(--muted);">${escapeHtml(v.name)}${v.phone ? ` • <bdi>${escapeHtml(v.phone)}</bdi>` : ""} • ${v.date} • ${v.method}${v.reason ? " • " + escapeHtml(v.reason) : ""}</div>
+          <div style="font-size:.8rem;color:var(--muted);">${escapeHtml(v.name)}${v.phone ? ` • <bdi>${escapeHtml(v.phone)}</bdi>` : ""} • ${v.date} • ${v.method}${v.reason ? " • " + escapeHtml(v.reason) : ""}${v.by ? " • ✍️ " + escapeHtml(v.by) : ""}</div>
           <div style="display:flex;gap:6px;margin-top:6px;">
             <button type="button" class="btn btn-wa" style="flex:1;" onclick="shareVoucher('${v.id}')">واتساب</button>
             <button type="button" class="btn" style="background:#fee2e2;color:#dc2626;" onclick="deleteVoucher('${v.id}')">حذف</button>
@@ -7864,19 +8101,29 @@ function setItemMode(mode) {
         </div>`).join("");
     }
 
+    const isSupplierName = (name) => !!codeStore().sup[name] || vSupplierInvoices(name).length > 0;
+    // الزيادة المدفوعة للمورد = قيمة الإذن ناقص اللي اتوزع على فواتير لسه موجودة
+    const voucherCredit = (v) => {
+      if (!v.supplier) return 0;
+      const live = new Set((appState.purchaseInvoices || []).map((p) => p.id));
+      return Math.max(0, Math.round((v.amount - (v.alloc || []).filter((a) => live.has(a.id)).reduce((s, a) => s + a.amount, 0)) * 100) / 100);
+    };
+    const supplierCredit = (name) => (appState.vouchers || []).filter((v) => v.name === name).reduce((s, v) => s + voucherCredit(v), 0);
+
     function voucherAccount(type, name, c) {
       if (c) {
         const t = calcCustomerTotals(c);
         return { kind: "cust", total: t.total, discount: t.discount, paid: t.paid, prev: t.remaining > 0 ? t.remaining : -t.credit };
       }
       const list = type === "out" ? vSupplierInvoices(name) : [];
-      if (!list.length) return null;
+      const credit = type === "out" ? supplierCredit(name) : 0;
+      if (!list.length && !(type === "out" && isSupplierName(name))) return null;
       const sum = (f) => Math.round(list.reduce((s, p) => s + f(p), 0) * 100) / 100;
       return {
         kind: "sup",
         total: sum((p) => Number(p.totalAmount || 0)),
         paid: sum((p) => Number(p.paidAmount || 0)),
-        prev: sum((p) => Math.max(0, Number(p.totalAmount || 0) - Number(p.paidAmount || 0)))
+        prev: Math.round((sum((p) => Math.max(0, Number(p.totalAmount || 0) - Number(p.paidAmount || 0))) - credit) * 100) / 100
       };
     }
 
@@ -7887,7 +8134,7 @@ function setItemMode(mode) {
         const i = c.transactions.findIndex((t) => t.id === v.txId);
         if (i >= 0) {
           a = voucherAccount(v.type, v.name, { ...c, transactions: c.transactions.slice(0, i) });
-          a.after = a.prev - v.amount;
+          a.after = a.prev + (v.type === "out" && a.kind === "cust" ? v.amount : -v.amount);
         }
       }
       if (!a) return {};
@@ -7936,6 +8183,7 @@ function setItemMode(mode) {
       const v = appState.vouchers.find((x) => x.id === id);
       if (!v || !confirm(`حذف ${vTitle(v)}؟ الحساب هيرجع زي ما كان.`)) return;
       const c = appState.customers.find((x) => x.id === v.custId);
+      appState.trashVouchers = [{ id: "tv_" + Date.now(), at: todayStr(), v, tx: c && c.transactions.find((t) => t.id === v.txId) }].concat(appState.trashVouchers || []);
       if (c) c.transactions = c.transactions.filter((t) => t.id !== v.txId);
       (v.alloc || []).forEach((a) => {
         const p = appState.purchaseInvoices.find((x) => x.id === a.id);
@@ -7963,22 +8211,22 @@ function setItemMode(mode) {
 
     function cashEntries() {
       const list = [];
-      const add = (w, amount, date, label, id, manualId) => { if (w && amount) list.push({ w, amount: Number(amount), date: date || "", label, id: String(id || ""), manualId }); };
+      const add = (w, amount, date, label, id, manualId, by) => { if (w && amount) list.push({ by, w, amount: Number(amount), date: date || "", label, id: String(id || ""), manualId }); };
       (appState.customers || []).forEach((c) => (c.transactions || []).forEach((t) => {
-        if (t.type === "payment") add(walletOf(t.note), t.amount, t.date, "من " + c.name, t.id);
+        if (t.type === "payment") add(walletOf(t.note), t.amount, t.date, "من " + c.name, t.id, undefined, t.by);
       }));
-      (appState.purchaseInvoices || []).forEach((p) => (p.payLog || []).forEach((x) => add(walletOf(x.method), -x.amount, x.date, "للمورد " + p.supplier, p.id)));
+      (appState.purchaseInvoices || []).forEach((p) => (p.payLog || []).forEach((x) => add(walletOf(x.method), -x.amount, x.date, "للمورد " + p.supplier, p.id, undefined, x.by)));
       (appState.vouchers || []).forEach((v) => {
-        if (v.type === "out") add(walletOf(v.method), -v.amount, v.date, `إذن صرف ${v.no} - ${v.name}`, v.id);
-        else if (!v.custId) add(walletOf(v.method), v.amount, v.date, `إذن قبض ${v.no} - ${v.name}`, v.id);
+        if (v.type === "out") add(walletOf(v.method), -v.amount, v.date, `إذن صرف ${v.no} - ${v.name}`, v.id, undefined, v.by);
+        else if (!v.custId) add(walletOf(v.method), v.amount, v.date, `إذن قبض ${v.no} - ${v.name}`, v.id, undefined, v.by);
       });
       (appState.cashMoves || []).forEach((m) => {
         const note = m.note ? " - " + m.note : "";
         if (m.type === "move") {
-          add(m.w, -m.amount, m.date, "تحويل إلى " + WALLETS[m.to] + note, m.id, m.id);
-          add(m.to, m.amount, m.date, "تحويل من " + WALLETS[m.w] + note, m.id, m.id);
+          add(m.w, -m.amount, m.date, "تحويل إلى " + WALLETS[m.to] + note, m.id, m.id, m.by);
+          add(m.to, m.amount, m.date, "تحويل من " + WALLETS[m.w] + note, m.id, m.id, m.by);
         } else {
-          add(m.w, m.type === "out" ? -m.amount : m.amount, m.date, (m.type === "set" ? "تظبيط رصيد" : m.type === "in" ? "إيداع" : "سحب") + note, m.id, m.id);
+          add(m.w, m.type === "out" ? -m.amount : m.amount, m.date, (m.type === "set" ? "تظبيط رصيد" : m.type === "in" ? "إيداع" : "سحب") + note, m.id, m.id, m.by);
         }
       });
       return list;
@@ -8412,50 +8660,6 @@ document.addEventListener("keydown", (e) => {
   new MutationObserver(() => setTimeout(show, 0)).observe(modal, { attributes: true, attributeFilter: ["class", "style"] });
 })();
 </script>
-<script>
-function showNewsDetails(el) {
-  const old = el.querySelector(".news-more");
-  if (old) return old.remove();
-  const text = el.dataset.text, at = Number(el.dataset.at);
-  const fmt = (n) => Number(n || 0).toLocaleString("en-US");
-  const closest = (list) => list.sort((a, b) => Math.abs(madeAt(a) - at) - Math.abs(madeAt(b) - at))[0];
-  const amount = (text.match(/([\d,.]+) ج\.م$/) || [])[1];
-  const lines = [];
-  let cust = null, item = null;
-  if (/إذن (قبض|صرف)/.test(text)) {
-    item = closest((appState.vouchers || []).filter((v) => text.endsWith(` ${v.name}: ${fmt(v.amount)} ج.م`)));
-    if (item) {
-      lines.push(`الإذن رقم: ${item.no}`, `الاسم: ${item.name}`, item.phone ? `الموبايل: ${item.phone}` : "", `المبلغ: ${fmt(item.amount)} ج.م`, `الخزنة: ${item.method}`, item.reason ? `وذلك عن: ${item.reason}` : "", `التاريخ: ${item.date}`);
-      cust = appState.customers.find((c) => c.name === item.name);
-    }
-  } else {
-    cust = [...appState.customers].sort((a, b) => b.name.length - a.name.length).find((c) => text.includes(` ${c.name}:`) || text.endsWith(` ${c.name}`));
-    if (cust && amount) item = closest((cust.transactions || []).filter((t) => fmt(t.amount) === amount));
-    if (item && !text.startsWith("🗑️")) {
-      lines.push(`الزبون: ${cust.name}`, `المبلغ: ${fmt(item.amount)} ج.م`, `التاريخ: ${item.date}`, item.note ? `البيان: ${item.note}` : "", item.discount ? `الخصم: ${fmt(item.discount)} ج.م` : "");
-      (item.items || []).forEach((it, i) => lines.push(`${i + 1}) ${it.name} | ${it.mode === "m2" ? `${it.count} × ${it.length} × ${it.width} = ${it.areaM2} م²` : it.mode === "stair" ? `${it.count} درجة × ${it.length} = ${it.linM} م.ط` : `الكمية ${it.count}`} | السعر ${fmt(it.price)} | ${fmt(it.subtotal)} ج.م`));
-    } else item = null;
-    if (cust) {
-      const r = calcCustomerTotals(cust);
-      lines.push(r.credit > 0 ? `رصيده دلوقتي: له ${fmt(r.credit)} ج.م` : `فاضل عليه دلوقتي: ${fmt(r.remaining)} ج.م`);
-    }
-  }
-  if (!item) lines.unshift(text.startsWith("🗑️") ? "الحركة دي اتمسحت، بص في 🗑️ المحذوفات." : "تفاصيل الحركة دي مش موجودة دلوقتي (ممكن اتعدلت أو اتمسحت).");
-  const more = document.createElement("div");
-  more.className = "news-more";
-  more.style.cssText = "border-top:1.5px dashed var(--border);margin-top:6px;padding-top:6px;font-size:.85rem;line-height:1.9;";
-  more.innerHTML = lines.filter(Boolean).map((l) => `<div>${escapeHtml(l)}</div>`).join("");
-  if (cust) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "btn btn-ledger";
-    b.textContent = "📋 كشف الزبون";
-    b.onclick = (e) => { e.stopPropagation(); closeModal("newsModal"); openLedgerModal(cust.id); };
-    more.appendChild(b);
-  }
-  el.appendChild(more);
-}
-</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -8498,7 +8702,7 @@ function showNewsDetails(el) {
   const metaRef = db.doc("state/meta"), accessRef = db.doc("config/access");
   const chunkRef = (i) => db.doc("state/c" + i);
   const localSave = persistState;
-  const LISTS = ["customers", "savedItems", "purchaseInvoices", "stockAudits", "vouchers", "cashMoves", "trashInvoices", "activity"];
+  const LISTS = ["customers", "savedItems", "purchaseInvoices", "stockAudits", "vouchers", "cashMoves", "trashInvoices", "activity", "quotes", "notes", "trashVouchers", "imports"];
   let role = null, email = "", ready = false, synced = "", queue = Promise.resolve(), stop = null;
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -8546,17 +8750,23 @@ function showNewsDetails(el) {
       before.forEach((v, id) => { if (!after.has(id) && removed) removed(v); });
     };
     const txs = (name, x, y) => diff(x, y,
-      (t) => out.push(`➕ ${name}: ${kind[t.type] || "حركة"} ${money(t.amount)}`),
-      (t) => out.push(`✏️ ${name}: تعديل ${kind[t.type] || "حركة"} ${money(t.amount)}`),
+      (t) => out.push({ text: `➕ ${name}: ${kind[t.type] || "حركة"} ${money(t.amount)}`, t: t.id }),
+      (t) => out.push({ text: `✏️ ${name}: تعديل ${kind[t.type] || "حركة"} ${money(t.amount)}`, t: t.id }),
       (t) => out.push(`🗑️ ${name}: حذف ${kind[t.type] || "حركة"} ${money(t.amount)}`));
     const old = byId(a.customers);
     diff(a.customers, b.customers,
       (c) => { out.push(`👤 زبون جديد: ${c.name}`); txs(c.name, [], c.transactions); },
-      (c) => txs(c.name, old.get(c.id).transactions, c.transactions),
+      (c) => {
+        const r = c.lastReminder;
+        if (r && JSON.stringify(r) !== JSON.stringify(old.get(c.id).lastReminder)) out.push(`🔔 تذكير اتبعت لـ ${c.name} (${r.time || ""})`);
+        if (c.promise && JSON.stringify(c.promise) !== JSON.stringify(old.get(c.id).promise)) out.push(`🤝 ${c.name} وعد يدفع يوم ${c.promise.date}`);
+        txs(c.name, old.get(c.id).transactions, c.transactions);
+      },
       (c) => out.push(`🗑️ حذف الزبون: ${c.name}`));
     const voucher = (v) => `${v.type === "in" ? "إذن قبض من" : "إذن صرف لـ"} ${v.name}: ${money(v.amount)}`;
-    diff(a.vouchers, b.vouchers, (v) => out.push(`📄 ${voucher(v)}`), null, (v) => out.push(`🗑️ حذف ${voucher(v)}`));
-    diff(a.purchaseInvoices, b.purchaseInvoices, () => out.push("📥 فاتورة شراء جديدة"), () => out.push("✏️ تعديل فاتورة شراء"), () => out.push("🗑️ حذف فاتورة شراء"));
+    diff(a.notes, b.notes, (n) => out.push(`📢 ${n.type}: ${n.text}`), (n) => n.done && out.push(`✅ خلصت: ${n.text}`));
+    diff(a.vouchers, b.vouchers, (v) => out.push({ text: `📄 ${voucher(v)}`, v: v.id }), null, (v) => out.push(`🗑️ حذف ${voucher(v)}`));
+    diff(a.purchaseInvoices, b.purchaseInvoices, (x) => out.push({ text: `📥 فاتورة شراء جديدة من ${x.supplier}`, p: x.id }), (x) => out.push({ text: `✏️ تعديل فاتورة شراء ${x.supplier}`, p: x.id }), () => out.push("🗑️ حذف فاتورة شراء"));
     return out;
   }
 
@@ -8575,27 +8785,33 @@ function showNewsDetails(el) {
     }
     const seen = Number(get("cloudSeen") || 0);
     let day = "";
-    const all = appState.activity || [];
-    const twin = (x) => {
-      const m = x.text.match(/^➕ (.*): دفعة (.*)$/) || x.text.match(/^🗑️ (.*): حذف دفعة (.*)$/);
-      if (!m) return false;
-      const head = x.text.startsWith("🗑️") ? "🗑️ حذف إذن " : "📄 إذن ";
-      return all.some((v) => v.at === x.at && v.by === x.by && v.text.startsWith(head) && v.text.endsWith(` ${m[1]}: ${m[2]}`));
-    };
-    const shown = all.filter((x) => !twin(x));
-    const rows = shown.map((x, n) => {
+    const rows = (appState.activity || []).map((x, i) => {
       const d = new Date(x.at), label = d.toDateString() === new Date().toDateString() ? "النهارده" : d.toLocaleDateString("en-GB");
       const head = label === day ? "" : `<div style="font-weight:900;margin:10px 0 4px;">${(day = label)}</div>`;
       const fresh = x.by !== email && x.at > seen;
-      return `${head}<div data-n="${n}" onclick="showNewsDetails(this)" data-text="${escapeHtml(x.text)}" data-at="${x.at}" style="cursor:pointer;border:1.5px solid var(--border);border-radius:10px;padding:7px 10px;margin-bottom:6px;${fresh ? "background:#fef9c3;color:#111;" : ""}">${escapeHtml(x.text)}<div style="font-size:.72rem;opacity:.7;"><bdi>${escapeHtml(x.by.split("@")[0])}</bdi> • ${d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}</div></div>`;
+      return `${head}<div data-news="${i}" style="cursor:pointer;border:1.5px solid var(--border);border-radius:10px;padding:7px 10px;margin-bottom:6px;${fresh ? "background:#fef9c3;color:#111;" : ""}">${escapeHtml(x.text)}<div style="font-size:.72rem;opacity:.7;"><bdi>${escapeHtml(x.by.split("@")[0])}</bdi> • ${d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}</div></div>`;
     }).join("");
     box.innerHTML = `<div class="modal"><div class="modal-header"><h2>🔔 الجديد</h2><button class="close-btn" onclick="closeModal('newsModal')">✕</button></div>${rows || "<p>لسه مفيش حركات جديدة.</p>"}</div>`;
     openModal("newsModal");
+    box.querySelectorAll("[data-news]").forEach((el) => (el.onclick = () => openOperation(appState.activity[el.dataset.news])));
     set("cloudSeen", Date.now());
     badge();
   }
 
+  // أي عملية جديدة تتسجل باسم اللي عملها
+  function stampBy() {
+    if (!synced) return;
+    const old = JSON.parse(synced), me = window.cloudName;
+    const fresh = (now, before) => { const ids = new Set((before || []).map((x) => x.id)); return (now || []).filter((x) => !ids.has(x.id) && !x.by); };
+    const oldCust = new Map(old.customers.map((c) => [c.id, c]));
+    appState.customers.forEach((c) => fresh(c.transactions, (oldCust.get(c.id) || {}).transactions).forEach((t) => (t.by = me)));
+    fresh(appState.vouchers, old.vouchers).concat(fresh(appState.cashMoves, old.cashMoves)).forEach((x) => (x.by = me));
+    const oldPur = new Map((old.purchaseInvoices || []).map((x) => [x.id, x]));
+    (appState.purchaseInvoices || []).forEach((x) => (x.payLog || []).slice(((oldPur.get(x.id) || {}).payLog || []).length).forEach((l) => (l.by = l.by || me)));
+  }
+
   async function upload() {
+    stampBy();
     const text = JSON.stringify(appState);
     if (text === synced) return;
     if (role === "viewer") {
@@ -8606,7 +8822,7 @@ function showNewsDetails(el) {
     status("⏳ بيترفع...");
     const next_ = { ...appState };
     if (synced) {
-      const fresh = changes(JSON.parse(synced), appState).map((t) => ({ at: Date.now(), by: email, text: t }));
+      const fresh = changes(JSON.parse(synced), appState).map((t) => ({ at: Date.now(), by: email, ...(typeof t === "string" ? { text: t } : t) }));
       next_.activity = fresh.concat(appState.activity || []).slice(0, 200);
     }
     const body = JSON.stringify(next_);
@@ -8726,6 +8942,7 @@ function showNewsDetails(el) {
     ready = false;
     if (!user) return gateMsg("سجل دخولك عشان تشوف الحسابات", true);
     email = user.email.toLowerCase();
+    window.cloudName = email.split("@")[0];
     gateMsg("جاري تحميل البيانات...");
     try {
       if (email === OWNER) role = "owner";
@@ -8800,6 +9017,325 @@ function showNewsDetails(el) {
   };
   box.querySelector("#pinRemove").onclick = () => { localStorage.removeItem(KEY); alert("اتلغى الباسورد"); };
   show();
+})();
+</script>
+<script>
+// منع الشاشة من الانطفاء طول ما البرنامج مفتوح
+(function () {
+  if (!("wakeLock" in navigator)) return;
+  let lock = null, busy = false;
+  async function keepAwake() {
+    if (busy || document.hidden || (lock && !lock.released)) return;
+    busy = true;
+    try { lock = await navigator.wakeLock.request("screen"); } catch (e) {}
+    busy = false;
+  }
+  document.addEventListener("visibilitychange", keepAwake);
+  addEventListener("click", keepAwake, true);
+  keepAwake();
+})();
+</script>
+<script>
+(function () {
+  function sheet(id, title, body) {
+    let box = document.getElementById(id);
+    if (!box) { box = document.createElement("div"); box.id = id; box.className = "modal-backdrop"; document.body.appendChild(box); }
+    box.innerHTML = `<div class="modal"><div class="modal-header"><h2>${title}</h2><button class="close-btn" onclick="closeModal('${id}')">✕</button></div>${body}</div>`;
+    openModal(id);
+    return box;
+  }
+  const find = (id) => appState.customers.find((c) => c.id === id);
+  async function changed() { renderAll(); await persistState(true); }
+
+  window.setPromise = (id) => {
+    const c = find(id);
+    if (!c) return;
+    const box = sheet("promiseModal", "🤝 وعد بالدفع", `<div class="form-group"><label>${escapeHtml(c.name)} هيدفع يوم</label><input type="date" id="prDate" class="form-control" value="${c.promise ? c.promise.date : todayStr()}" /></div>
+      <div class="form-group"><label>ملاحظة / المبلغ</label><input type="text" id="prNote" class="form-control" value="${c.promise ? escapeHtml(c.promise.note).replace(/"/g, "&quot;") : ""}" /></div>
+      <button type="button" id="prSave" class="btn btn-tx" style="width:100%;">حفظ</button>`);
+    box.querySelector("#prSave").onclick = () => {
+      const date = box.querySelector("#prDate").value;
+      if (!date) return alert("اختار اليوم");
+      c.promise = { date, note: box.querySelector("#prNote").value.trim(), by: window.cloudName || "" };
+      closeModal("promiseModal");
+      changed();
+    };
+  };
+
+  const promises = () => appState.customers.filter((c) => c.promise && calcCustomerTotals(c).remaining > 0).sort((a, b) => a.promise.date.localeCompare(b.promise.date));
+
+  window.openPromises = () => {
+    const today = todayStr();
+    sheet("promisesModal", "🤝 وعود الدفع", promises().map((c) => `<div class="ledger-box-card ${c.promise.date <= today ? "is-due" : ""}" style="margin-bottom:8px;">
+      <strong>${escapeHtml(c.name)}</strong> • عليه ${formatMoney(calcCustomerTotals(c).remaining)}
+      <div style="font-size:.8rem;">📅 ${c.promise.date}${c.promise.date < today ? " (فات ميعاده)" : ""} ${escapeHtml(c.promise.note)} ${c.promise.by ? "• ✍️ " + escapeHtml(c.promise.by) : ""}</div>
+      <button type="button" class="btn btn-ledger" onclick="endPromise('${c.id}')">تم / إلغاء</button></div>`).join("") || '<div class="empty-state" style="padding:20px;">مفيش وعود</div>');
+  };
+  window.endPromise = (id) => { const c = find(id); if (c) { c.promise = null; changed(); openPromises(); } };
+
+  window.openClosing = (day = todayStr()) => {
+    const people = {};
+    cashEntries().filter((e) => e.date === day && !/^(تحويل|تظبيط)/.test(e.label)).forEach((e) => (people[e.by || "غير محدد"] = people[e.by || "غير محدد"] || []).push(e));
+    const sum = (l) => l.reduce((s, e) => s + e.amount, 0);
+    const body = Object.entries(people).map(([name, list]) => `<div class="ledger-box-card" style="margin-bottom:9px;"><strong>👤 ${escapeHtml(name)}</strong>
+      <div>حصّل: ${formatMoney(sum(list.filter((e) => e.amount > 0)))} • صرف: ${formatMoney(-sum(list.filter((e) => e.amount < 0)))}</div>
+      <div style="font-size:.8rem;">${Object.entries(WALLETS).map(([k, label]) => { const w = list.filter((e) => e.w === k); return w.length ? `${label}: ${formatMoney(sum(w))}` : ""; }).filter(Boolean).join("<br/>")}</div></div>`).join("");
+    const box = sheet("closingModal", "📊 تقفيلة اليوم", `<input type="date" id="clDay" class="form-control" value="${day}" style="margin-bottom:10px;" />${body || '<div class="empty-state" style="padding:20px;">مفيش حركة في اليوم ده</div>'}`);
+    box.querySelector("#clDay").onchange = (e) => openClosing(e.target.value);
+  };
+
+  window.openDaily = (day = todayStr()) => {
+    const m = formatMoney, who = (x) => (x ? ` • ✍️ ${escapeHtml(x)}` : "");
+    const inv = [], pay = [], disc = [];
+    appState.customers.forEach((c) => (c.transactions || []).filter((t) => t.date === day && !t.voucher && !String(t.id).startsWith("tx_v_")).forEach((t) => {
+      const row = [t.amount, `${escapeHtml(c.name)}${t.type === "payment" ? " • " + escapeHtml(t.note || "") : ""}${who(t.by)}`];
+      (t.type === "invoice" ? (t.opening || t.note === "رصيد افتتاحي" ? [] : inv) : t.type === "payment" ? pay : disc).push(row);
+    }));
+    const vouch = (type) => (appState.vouchers || []).filter((v) => v.date === day && v.type === type)
+      .map((v) => [v.amount, `${v.no}. ${escapeHtml(v.name)} • ${escapeHtml(v.method)}${v.reason ? " • " + escapeHtml(v.reason) : ""}${who(v.by)}`]);
+    const pur = (appState.purchaseInvoices || []).filter((x) => x.date === day).map((x) => [x.totalAmount, escapeHtml(x.supplier)]);
+    const supPay = [];
+    (appState.purchaseInvoices || []).forEach((x) => (x.payLog || []).filter((l) => l.date === day).forEach((l) => supPay.push([l.amount, `${escapeHtml(x.supplier)} • ${escapeHtml(l.method)}${who(l.by)}`])));
+    const moveName = { in: "إيداع", out: "سحب / مصروف", move: "تحويل", set: "تظبيط رصيد" };
+    const moves = (appState.cashMoves || []).filter((x) => x.date === day).map((x) => [x.amount, `${moveName[x.type] || ""} • ${WALLETS[x.w] || ""}${x.note ? " • " + escapeHtml(x.note) : ""}${who(x.by)}`]);
+    const body = [["🧾 فواتير البيع", inv], ["💵 دفعات من الزباين", pay], ["⬇️ أذون القبض", vouch("in")], ["⬆️ أذون الصرف", vouch("out")], ["📥 فواتير الشراء", pur], ["🏭 دفعات للموردين", supPay], ["🏷️ خصومات", disc], ["🔐 حركات الخزنة", moves]]
+      .filter(([, l]) => l.length)
+      .map(([title, l]) => `<div class="ledger-box-card" style="margin-bottom:9px;"><strong>${title} (${l.length}) — ${m(l.reduce((sum, x) => sum + Number(x[0] || 0), 0))}</strong>
+        ${l.map(([a, text]) => `<div style="display:flex;justify-content:space-between;gap:8px;border-top:1px dashed #cbd5e1;padding:5px 0;font-size:.85rem;"><span>${text}</span><b>${m(a)}</b></div>`).join("")}</div>`).join("");
+    const box = sheet("dailyModal", "📒 اليومية", `<input type="date" id="dyDay" class="form-control" value="${day}" style="margin-bottom:10px;" />${body || '<div class="empty-state" style="padding:20px;">مفيش حركة في اليوم ده</div>'}`);
+    box.querySelector("#dyDay").onchange = (e) => openDaily(e.target.value);
+  };
+
+  const TYPES = ["💲 تغيير سعر", "🚨 طلبية مستعجلة", "📌 تنبيه"];
+  const openNotes = () => (appState.notes || []).filter((n) => !n.done);
+  window.openBoard = () => {
+    const list = (appState.notes || []).slice().sort((a, b) => !!a.done - !!b.done || (b.type === TYPES[1]) - (a.type === TYPES[1]) || b.at - a.at);
+    const box = sheet("boardModal", "📢 الأسعار والتنبيهات", `<div class="form-group"><select id="ntType" class="form-control">${TYPES.map((t) => `<option>${t}</option>`).join("")}</select></div>
+      <div class="form-group"><textarea id="ntText" class="form-control" rows="3" placeholder="مثال: جلاكسي بقى المتر بـ ... / طلبية فلان مستعجلة يوم الخميس"></textarea></div>
+      <button type="button" id="ntAdd" class="btn btn-tx" style="width:100%;margin-bottom:12px;">📢 انشر للشركاء</button>
+      ${list.map((n) => `<div class="ledger-box-card ${!n.done && n.type === TYPES[1] ? "is-due" : ""}" style="margin-bottom:8px;${n.done ? "opacity:.55;" : ""}">
+        <strong>${n.type}${n.done ? " ✅" : ""}</strong>
+        <div style="white-space:pre-wrap;margin:4px 0;">${escapeHtml(n.text)}</div>
+        <div style="font-size:.75rem;color:var(--muted);">${new Date(n.at).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}${n.by ? " • ✍️ " + escapeHtml(n.by) : ""}</div>
+        <div style="display:flex;gap:6px;margin-top:6px;">${n.done ? "" : `<button type="button" class="btn btn-ledger" data-done="${n.id}">✅ خلصت</button>`}
+          <button type="button" class="btn btn-wa" data-wa="${n.id}">واتساب</button></div></div>`).join("")}`);
+    box.querySelector("#ntAdd").onclick = () => {
+      const text = box.querySelector("#ntText").value.trim();
+      if (!text) return alert("اكتب التنبيه");
+      appState.notes = [{ id: "n_" + Date.now(), type: box.querySelector("#ntType").value, text, by: window.cloudName || "", at: Date.now() }].concat(appState.notes || []);
+      changed();
+      openBoard();
+    };
+    const get = (id) => appState.notes.find((n) => n.id === id);
+    box.querySelectorAll("[data-done]").forEach((b) => (b.onclick = () => { get(b.dataset.done).done = true; changed(); openBoard(); }));
+    box.querySelectorAll("[data-wa]").forEach((b) => (b.onclick = () => { const n = get(b.dataset.wa); openWhatsAppChat("", `${n.type}\n${n.text}`); }));
+  };
+
+  const KIND = { invoice: "فاتورة / مبلغ عليه", payment: "قبض / دفعة", discount: "خصم" };
+  const card = (html) => `<div class="ledger-box-card" style="margin-bottom:9px;">${html}</div>`;
+  const itemsHtml = (items) => (items || []).map((it) => `<div style="border-top:1px dashed #cbd5e1;padding:4px 0;font-size:.85rem;">• ${escapeHtml(it.name)} ${it.mode === "m2" ? `(${it.count} × ${it.length}×${it.width} = ${it.areaM2} م²)` : it.mode === "stair" ? `(${it.count} درجة × ${stairDims(it)})` : `(كمية ${it.count || it.qty || ""})`}${it.subtotal ? ` = ${formatMoney(it.subtotal)}` : ""}</div>`).join("");
+  const txHtml = (t) => `<strong>${t.voucher ? "إذن صرف" : KIND[t.type] || "حركة"}: ${formatMoney(t.amount)} ج.م</strong>
+    <div style="font-size:.8rem;">📅 ${t.date || "-"}${t.by ? " • ✍️ " + escapeHtml(t.by) : ""}</div>
+    ${t.note ? `<div style="font-size:.85rem;">${escapeHtml(t.note)}</div>` : ""}${itemsHtml(t.items)}${t.discount ? `<div>الخصم: ${formatMoney(t.discount)}</div>` : ""}`;
+
+  window.openOperation = (x) => {
+    let c = x.t && appState.customers.find((k) => (k.transactions || []).some((t) => t.id === x.t));
+    const v = x.v && (appState.vouchers || []).find((k) => k.id === x.v);
+    const p = x.p && (appState.purchaseInvoices || []).find((k) => k.id === x.p);
+    // الحركات القديمة: ندور على اسم الزبون جوه السطر
+    if (!c && !p) c = (v && appState.customers.find((k) => k.id === v.custId)) || appState.customers.filter((k) => k.name && x.text.includes(k.name)).sort((a, b) => b.name.length - a.name.length)[0];
+    let body = card(escapeHtml(x.text));
+    const tx = c && x.t && c.transactions.find((t) => t.id === x.t);
+    if (tx) body += card(txHtml(tx));
+    else if (v) body += card(`<strong>${v.type === "in" ? "إذن قبض" : "إذن صرف"} رقم ${v.no}: ${formatMoney(v.amount)} ج.م</strong><div>${escapeHtml(v.name)} • ${escapeHtml(v.method)} • ${v.date}</div>${v.reason ? `<div>وذلك عن: ${escapeHtml(v.reason)}</div>` : ""}`);
+    else if (p) body += card(`<strong>فاتورة شراء من ${escapeHtml(p.supplier)}: ${formatMoney(p.totalAmount)}</strong><div>📅 ${p.date} • المدفوع: ${formatMoney(p.paidAmount)}</div>${itemsHtml(p.items)}`);
+    else if (x.t || x.v || x.p) body += card("العملية دي اتمسحت");
+    if (c) {
+      const tot = calcCustomerTotals(c);
+      body += `<h3>${escapeHtml(c.name)} — ${tot.remaining > 0 ? "عليه " + formatMoney(tot.remaining) : tot.credit > 0 ? "له " + formatMoney(tot.credit) : "خالص ✓"}</h3>
+        <button type="button" id="opLedger" class="btn btn-ledger" style="width:100%;margin-bottom:9px;">📋 الكشف الكامل</button>
+        ${(c.transactions || []).slice(-10).reverse().map((t) => card(txHtml(t))).join("")}`;
+    }
+    const box = sheet("opModal", "🔎 تفاصيل العملية", body);
+    if (c) box.querySelector("#opLedger").onclick = () => { closeModal("opModal"); closeModal("newsModal"); openLedgerModal(c.id); };
+  };
+
+  const itemNames = () => [...new Set([].concat(
+    (appState.savedItems || []).map((x) => x.name),
+    ...appState.customers.map((c) => (c.transactions || []).flatMap((t) => (t.items || []).map((it) => it.name)))
+  ).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+
+  window.openImports = (from = todayStr(), to = todayStr()) => {
+    const chosen = new Set(appState.imports || []);
+    const types = {}, days = {};
+    let total = 0;
+    appState.customers.forEach((c) => (c.transactions || []).forEach((t) => {
+      if (t.type !== "invoice" || t.date < from || t.date > to) return;
+      // خصم الفاتورة بيتوزع على أصنافها
+      const ratio = t.discount > 0 ? Number(t.amount) / (Number(t.amount) + Number(t.discount)) : 1;
+      (t.items || []).filter((it) => chosen.has(it.name)).forEach((it) => {
+        const value = Number(it.subtotal || 0) * ratio;
+        const r = (types[it.name] = types[it.name] || { value: 0, m2: 0, lin: 0, qty: 0 });
+        r.value += value;
+        if (it.mode === "m2") r.m2 += Number(it.areaM2 || 0);
+        else if (it.mode === "stair") r.lin += Number(it.linM || 0);
+        else r.qty += Number(it.count || 0);
+        days[t.date] = (days[t.date] || 0) + value;
+        total += value;
+      });
+    }));
+    const line = (a, b) => `<div style="display:flex;justify-content:space-between;gap:8px;border-top:1px dashed #cbd5e1;padding:5px 0;font-size:.9rem;"><span>${a}</span><b>${b}</b></div>`;
+    const rows = Object.entries(types).sort((a, b) => b[1].value - a[1].value).map(([n, r]) =>
+      line(`${escapeHtml(n)}<br/><small>${[r.m2 ? r.m2.toFixed(3) + " م²" : "", r.lin ? r.lin.toFixed(2) + " م.ط" : "", r.qty ? "كمية " + r.qty : ""].filter(Boolean).join(" • ")}</small>`, formatMoney(r.value))).join("");
+    const byDay = Object.keys(days).sort().reverse().map((d) => line(d, formatMoney(days[d]))).join("");
+    const names = itemNames();
+    const box = sheet("importsModal", "🌍 المستوردات", `<div style="display:flex;gap:6px;margin-bottom:8px;"><label style="flex:1;">من<input type="date" id="imFrom" class="form-control" value="${from}" /></label><label style="flex:1;">إلى<input type="date" id="imTo" class="form-control" value="${to}" /></label></div>
+      <div style="display:flex;gap:6px;margin-bottom:10px;"><button type="button" class="btn btn-ledger" data-days="0">النهارده</button><button type="button" class="btn btn-ledger" data-days="6">آخر 7 أيام</button><button type="button" class="btn btn-ledger" data-days="29">آخر 30 يوم</button></div>
+      ${card(`<strong>إجمالي المبيعات: ${formatMoney(total)} ج.م</strong>${rows || "<div>مفيش مبيعات في الفترة دي</div>"}`)}
+      ${byDay ? card(`<strong>يوم بيوم</strong>${byDay}`) : ""}
+      <details ${chosen.size ? "" : "open"}><summary style="font-weight:900;padding:8px 0;">✏️ اختار أنواع المستورد (${chosen.size})</summary>
+        ${names.map((n, i) => `<label style="display:flex;gap:8px;padding:6px 0;"><input type="checkbox" data-i="${i}" ${chosen.has(n) ? "checked" : ""} />${escapeHtml(n)}</label>`).join("")}
+        <button type="button" id="imSave" class="btn btn-tx" style="width:100%;">حفظ الأنواع</button></details>`);
+    const range = () => openImports(box.querySelector("#imFrom").value || from, box.querySelector("#imTo").value || to);
+    box.querySelector("#imFrom").onchange = range;
+    box.querySelector("#imTo").onchange = range;
+    box.querySelectorAll("[data-days]").forEach((b) => (b.onclick = () => {
+      const d = new Date(todayStr() + "T12:00:00");
+      d.setDate(d.getDate() - Number(b.dataset.days));
+      openImports(d.toISOString().slice(0, 10), todayStr());
+    }));
+    box.querySelector("#imSave").onclick = () => {
+      appState.imports = [...box.querySelectorAll("[data-i]:checked")].map((x) => names[x.dataset.i]);
+      changed();
+      openImports(from, to);
+    };
+  };
+
+  // ===== تسجيل سريع: أنا خدت فلوس =====
+  const BIG = "width:100%;font:900 1.2rem inherit;padding:16px;border-radius:14px;border:1.5px solid var(--border);margin-bottom:10px;";
+  window.openQuick = () => {
+    let chosen = null;
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const box = sheet("quickModal", "💵 أنا خدت فلوس", `${Speech ? `<button type="button" id="qkMic" style="${BIG}background:#0369a1;color:#fff;">🎤 دوس وقول: خدت 500 من فلان</button><div id="qkHeard" style="margin-bottom:8px;"></div>` : ""}
+      <input type="text" id="qkName" placeholder="من مين؟ اكتب أول الاسم" autocomplete="off" style="${BIG}" /><div id="qkList"></div>
+      <input type="number" id="qkAmount" placeholder="كام جنيه؟" inputmode="decimal" style="${BIG}" />
+      <button type="button" id="qkSave" style="${BIG}background:#16a34a;color:#fff;">✅ سجّل</button>`);
+    const $q = (id) => box.querySelector("#" + id);
+    const show = (matches) => {
+      $q("qkList").innerHTML = matches.slice(0, 5).map((c, i) => `<button type="button" data-i="${i}" style="${BIG}">${escapeHtml(c.name)}</button>`).join("");
+      $q("qkList").querySelectorAll("button").forEach((b) => (b.onclick = () => { chosen = matches[b.dataset.i]; $q("qkName").value = chosen.name; $q("qkList").innerHTML = ""; }));
+    };
+    $q("qkName").oninput = () => {
+      chosen = null;
+      const q = arNorm($q("qkName").value);
+      show(q ? appState.customers.filter((c) => arNorm(c.name).includes(q)) : []);
+    };
+    if (Speech) $q("qkMic").onclick = () => {
+      const r = new Speech();
+      r.lang = "ar-EG";
+      r.onresult = (e) => {
+        const said = e.results[0][0].transcript;
+        $q("qkHeard").textContent = "سمعت: " + said;
+        const text = said.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[,٬]/g, "");
+        const nums = text.match(/\d+(\.\d+)?/g) || [];
+        // لو المبلغ مش رقم واضح، نسيبه فاضي يكتبه بإيده
+        $q("qkAmount").value = nums.length === 1 && !/ألف|الف|آلاف|الاف|مليون|ونص/.test(text) ? nums[0] : "";
+        chosen = null;
+        const words = arNorm(text).split(" ");
+        const score = (c) => arNorm(c.name).split(" ").filter((w) => words.includes(w)).length;
+        const found = appState.customers.filter((c) => score(c) > 0).sort((a, b) => score(b) - score(a));
+        $q("qkName").value = "";
+        show(found);
+        if (!found.length) $q("qkList").textContent = "ملقتش الاسم، اكتب أول حروفه";
+      };
+      r.onerror = () => ($q("qkHeard").textContent = "مقدرتش أسمعك، اكتب بإيدك");
+      r.start();
+    };
+    $q("qkSave").onclick = async () => {
+      const amount = Number($q("qkAmount").value);
+      if (!chosen) return alert("دوس على اسم الزبون من القايمة");
+      if (!(amount > 0)) return alert("اكتب المبلغ");
+      if (!confirm(`خدت ${formatMoney(amount)} جنيه كاش من ${chosen.name}؟`)) return;
+      $q("qkSave").disabled = true;
+      closeModal("quickModal");
+      openVoucherModal();
+      document.getElementById("vName").value = chosen.name;
+      document.getElementById("vAmount").value = amount;
+      vPicked = { name: chosen.name, id: chosen.id };
+      await saveVoucher({ preventDefault() {} });
+      closeModal("voucherModal");
+      alert("✅ اتسجلت");
+    };
+  };
+
+  // ===== إضافة صنف للفاتورة بالصوت =====
+  window.fillItemByVoice = (said) => {
+    const text = said.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[,٬]/g, "").replace(/٫/g, ".");
+    const get = (re) => (text.match(re) || [])[1] || "";
+    const NUM = "(\\d+(?:\\.\\d+)?)";
+    const size = text.match(new RegExp(NUM + "\\s*(?:في|×|x|\\*)\\s*" + NUM));
+    const price = get(new RegExp("(?:ب?سعر(?:\\s+المتر|\\s+القطعة)?)\\s*" + NUM));
+    const count = get(new RegExp("عدد\\s*" + NUM));
+    const qty = get(new RegExp("كمي[ةه]\\s*" + NUM));
+    const norm = " " + arNorm(text) + " ";
+    const known = itemNames().filter((n) => norm.includes(" " + arNorm(n) + " ")).sort((a, b) => b.length - a.length)[0];
+    const name = known || text.split(/\d|مقاس|عدد|كمي|سعر|بسعر/)[0].replace(/^\s*(صنف|ضيف)\s+/, "").trim();
+    const set = (id, val) => (document.getElementById(id).value = val);
+    const byQty = !size && !!qty;
+    setItemMode(byQty ? "qty" : "m2");
+    set("itemName", name);
+    if (known) onItemNameInput();
+    if (byQty) { set("itemQtyOnly", qty); if (price) set("itemPriceQty", price); }
+    else {
+      set("itemCount", count || (size ? 1 : ""));
+      set("itemLength", size ? size[1] : "");
+      set("itemWidth", size ? size[2] : "");
+      if (price) set("itemPriceM2", price);
+    }
+    updateLiveItemCalc();
+  };
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const tabs = document.getElementById("tabModeM2");
+  if (Rec && tabs) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = `<button type="button" id="itemMic" style="width:100%;background:#0369a1;color:#fff;border:0;border-radius:12px;padding:12px;font:900 1rem inherit;margin-bottom:6px;">🎤 قول الصنف: جلاكسي مقاس 196 في 81 عدد 1 سعر 2300</button><div id="itemHeard" style="font-size:.85rem;margin-bottom:8px;"></div>`;
+    tabs.parentElement.before(wrap);
+    wrap.querySelector("#itemMic").onclick = () => {
+      const r = new Rec(), heard = wrap.querySelector("#itemHeard");
+      r.lang = "ar-EG";
+      r.onresult = (e) => {
+        const said = e.results[0][0].transcript;
+        heard.textContent = "سمعت: " + said + " — راجع الخانات ودوس إضافة البند";
+        fillItemByVoice(said);
+      };
+      r.onerror = () => (heard.textContent = "مقدرتش أسمعك، اكتب بإيدك");
+      heard.textContent = "بسمعك...";
+      r.start();
+    };
+  }
+
+  const anchor = document.getElementById("homeRemind");
+  if (!anchor) return;
+  const row = (id, onclick) => { const b = document.createElement("button"); b.type = "button"; b.id = id; b.className = "home-row"; b.onclick = onclick; anchor.after(b); return b; };
+  const quick = row("homeQuick", () => openQuick());
+  quick.innerHTML = "<span>💵 أنا خدت فلوس</span>";
+  quick.style.cssText = "background:#16a34a;color:#fff;font-size:1.2rem;font-weight:900;";
+  row("homeImports", () => openImports()).innerHTML = "<span>🌍 المستوردات</span>";
+  row("homeDaily", () => openDaily()).innerHTML = "<span>📒 اليومية</span>";
+  row("homeClosing", () => openClosing()).innerHTML = "<span>📊 تقفيلة اليوم</span>";
+  const board = row("homeBoard", () => openBoard());
+  const news = document.getElementById("cloudNews");
+  if (news) {
+    const b = row("homeNews", () => news.click());
+    const sync = () => (b.innerHTML = `<span>${news.textContent}</span>`);
+    new MutationObserver(sync).observe(news, { childList: true });
+    sync();
+  }
+  const pr = row("homePromise", () => openPromises());
+  const label = () => (board.innerHTML = `<span>📢 الأسعار والتنبيهات</span><span>${openNotes().length || ""}</span>`, pr.innerHTML = `<span>🤝 وعود الدفع (اللي ميعادها جه)</span><span>${promises().filter((c) => c.promise.date <= todayStr()).length}</span>`);
+  const render = renderAll;
+  renderAll = function () { render.apply(this, arguments); label(); };
+  label();
 })();
 </script>
 </body>
