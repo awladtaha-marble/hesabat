@@ -2288,7 +2288,8 @@
         <div class="form-group">
           <label>المبلغ (ج.م)</label>
           <input type="number" onfocus="document.getElementById('vSuggest').innerHTML=''" id="vAmount" class="form-control" min="0.01" step="any" inputmode="decimal" required />
-          <div id="vPayBox"></div>
+          <div id="vSafeLabel" style="margin:12px 0 6px;font-weight:900;"></div>
+          <div id="vPayBox" onclick="showVoucherSafe()"></div>
         </div>
         <div class="form-group">
           <label>وذلك عن</label>
@@ -7726,7 +7727,14 @@ function setItemMode(mode) {
       openModal("voucherModal");
     }
 
+    function showVoucherSafe() {
+      const picked = document.querySelector("#vPayBox button.active");
+      if (!picked) return;
+      document.getElementById("vSafeLabel").textContent = `🔐 ${vType === "in" ? "هتقبض في" : "هتصرف من"} خزنة: ${picked.textContent} — رصيدها ${formatMoney(walletBalance(walletOf(picked.dataset.v)))}`;
+    }
+
     function setVoucherType(t) {
+      setTimeout(showVoucherSafe, 0);
       vType = t;
       document.querySelectorAll("#vType button").forEach((b) => (b.className = b.dataset.t === t ? "active " + t : ""));
       document.getElementById("vNameLabel").textContent = t === "in" ? "استلمنا من" : "صرفنا إلى";
@@ -8346,6 +8354,64 @@ body:not(.home) #homeBack{display:block}
   refresh();
 })();
 </script>
+<style>
+@media (min-width:1000px) and (pointer:fine){
+  html{font-size:18px}
+  .container{max-width:1400px!important;width:96%!important}
+  .home-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+  .home-tile{min-height:170px;font-size:1.05rem}
+  .home-tile b{font-size:3rem}
+  .modal{max-width:900px!important;width:90%!important}
+  #customersList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+  .fab-bar{max-width:900px;margin:0 auto}
+}
+</style>
+<script>
+document.addEventListener("keydown", (e) => {
+  const el = e.target;
+  if (e.key !== "Enter" || e.isComposing || !matchMedia("(pointer:fine)").matches || !el.matches("input,select")) return;
+  const box = el.closest(".modal");
+  if (!box) return;
+  e.preventDefault();
+  const fields = [...box.querySelectorAll("input,select")].filter((x) => !x.disabled && !x.readOnly && x.type !== "hidden" && x.offsetParent);
+  if (["itemPriceM2", "itemPriceQty", "stPrice"].includes(el.id)) {
+    addInvoiceItem();
+    const name = document.getElementById("itemName");
+    if (!name.value) name.focus();
+    return;
+  }
+  const next = fields[fields.indexOf(el) + 1];
+  if (next) { next.focus(); if (next.select) next.select(); }
+}, true);
+</script>
+<script>
+(function () {
+  const box = document.createElement("div");
+  box.style.cssText = "border:2px solid #f59e0b;background:#fffbeb;color:#111;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:900;line-height:2;";
+  document.getElementById("invRemainingDisplay").closest(".grid-2").after(box);
+  const signed = (n) => (n < 0 ? `له ${formatMoney(-n)}` : formatMoney(n));
+  function show() {
+    const name = document.getElementById("invCustName").value.trim();
+    const ctx = editingInvoiceContext;
+    const cust = appState.customers.find((c) => c.name === name);
+    let prev = 0;
+    if (cust) {
+      prev = calcCustomerTotals(cust).net;
+      if (ctx && ctx.custId === cust.id) {
+        const tx = (id) => (cust.transactions || []).find((t) => t.id === id);
+        const old = tx(ctx.txId), pay = tx(ctx.linkedPayTxId);
+        prev += (pay ? Number(pay.amount) : 0) - (old ? Number(old.amount) : 0);
+      }
+    }
+    const { net, paid } = invoiceNumbers();
+    const round = (n) => Math.round(n * 100) / 100;
+    box.innerHTML = `<div>الحساب السابق: ${signed(round(prev))}</div><div>+ الفاتورة دي: ${formatMoney(net)}</div><div>− المدفوع: ${formatMoney(paid)}</div><div style="border-top:1.5px solid #f59e0b;font-size:1.15rem;color:#b91c1c;">الإجمالي اللي هيتبقى عليه: ${signed(round(prev + net - paid))}</div>`;
+  }
+  const modal = document.getElementById("marbleInvoiceModal");
+  ["input", "change", "click", "keyup", "focusin"].forEach((ev) => modal.addEventListener(ev, () => setTimeout(show, 0)));
+  new MutationObserver(() => setTimeout(show, 0)).observe(modal, { attributes: true, attributeFilter: ["class", "style"] });
+})();
+</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -8623,6 +8689,65 @@ body:not(.home) #homeBack{display:block}
       document.getElementById("cloudLogin").textContent = "خروج وتجربة إيميل تاني";
     }
   });
+})();
+</script>
+<script>
+(function () {
+  const open = () => [...document.querySelectorAll(".modal-backdrop.open")];
+  let leaving = false;
+  const guard = () => { if (!leaving && !(history.state && history.state.guard)) history.pushState({ guard: 1 }, ""); };
+  addEventListener("click", guard, true);
+  addEventListener("popstate", () => {
+    if (leaving) return;
+    const top = open().pop();
+    if (top) closeModal(top.id);
+    else if (!document.body.classList.contains("home")) document.body.classList.add("home");
+    else if (confirm("هل تريد الخروج من البرنامج؟")) { leaving = true; history.back(); setTimeout(() => (leaving = false), 1000); return; }
+    history.pushState({ guard: 1 }, "");
+  });
+
+  const KEY = "appPin";
+  const get = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
+  const hash = async (v) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("taha:" + v)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const lock = document.createElement("div");
+  lock.id = "pinLock";
+  lock.style.cssText = "position:fixed;inset:0;z-index:300000;background:#0f766e;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;";
+  lock.innerHTML = `<h2 style="margin:0;">🔒 حسابات أولاد طه</h2><input type="password" id="pinEnter" inputmode="numeric" placeholder="الباسورد" autocomplete="off" style="font:900 1.4rem inherit;text-align:center;border-radius:12px;border:0;padding:12px;width:220px;color:#111;background:#fff;" /><div id="pinMsg"></div><button type="button" id="pinOk" style="background:#fff;color:#0f766e;border:0;border-radius:12px;padding:12px 40px;font:900 1rem inherit;">دخول</button><button type="button" id="pinForgot" style="background:none;border:0;color:#fff;text-decoration:underline;font:inherit;">نسيت الباسورد</button>`;
+  document.body.appendChild(lock);
+  const input = lock.querySelector("#pinEnter");
+  const show = () => { if (get()) { lock.style.display = "flex"; input.value = ""; lock.querySelector("#pinMsg").textContent = ""; } };
+  const tryOpen = async () => {
+    if ((await hash(input.value)) === get()) lock.style.display = "none";
+    else lock.querySelector("#pinMsg").textContent = "الباسورد غلط";
+  };
+  lock.querySelector("#pinOk").onclick = tryOpen;
+  input.onkeydown = (e) => e.key === "Enter" && tryOpen();
+  lock.querySelector("#pinForgot").onclick = async () => {
+    if (!confirm("هيتمسح الباسورد وتسجل دخول بجوجل من جديد. تكمل؟")) return;
+    try { await firebase.auth().signOut(); } catch (e) { return alert("محتاج إنترنت"); }
+    localStorage.removeItem(KEY);
+    lock.style.display = "none";
+  };
+  let away = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) away = Date.now();
+    else if (away && Date.now() - away > 120000) show();
+  });
+
+  const box = document.createElement("div");
+  box.className = "form-group";
+  box.style.cssText = "border:2px solid var(--border);border-radius:12px;padding:12px;";
+  box.innerHTML = `<label>🔒 باسورد البرنامج (على الموبايل ده بس)</label><input type="password" id="pinNew" class="form-control" inputmode="numeric" placeholder="4 أرقام أو أكتر" autocomplete="new-password" /><div style="display:flex;gap:8px;margin-top:8px;"><button type="button" id="pinSave" class="btn btn-tx" style="flex:1;">حفظ الباسورد</button><button type="button" id="pinRemove" class="btn btn-ledger">إلغاء الباسورد</button></div>`;
+  document.querySelector("#settingsModal .modal").appendChild(box);
+  box.querySelector("#pinSave").onclick = async () => {
+    const v = box.querySelector("#pinNew").value;
+    if (v.length < 4) return alert("اكتب 4 أرقام على الأقل");
+    localStorage.setItem(KEY, await hash(v));
+    box.querySelector("#pinNew").value = "";
+    alert("تم. الباسورد هيتطلب لما تفتح البرنامج.");
+  };
+  box.querySelector("#pinRemove").onclick = () => { localStorage.removeItem(KEY); alert("اتلغى الباسورد"); };
+  show();
 })();
 </script>
 </body>
