@@ -4905,6 +4905,7 @@ function setItemMode(mode) {
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f8fafc;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:0.86rem;">
           <span>📱 ${c.phone ? escapeHtml(c.phone) : "بدون رقم"}</span>
           <div style="display:flex;gap:6px;">
+            ${c.phone ? `<a class="btn-rem-toggle" href="tel:${escapeHtml(c.phone)}" style="text-decoration:none;background:#16a34a;color:#fff;border-color:#16a34a;">📞 اتصال</a>` : ""}
             <button type="button" class="btn-rem-toggle" onclick="closeModal('customerDetailModal');openCustomerModal('${c.id}')">✏️ تعديل</button>
             <button type="button" class="btn-rem-toggle" style="color:var(--danger);" onclick="closeModal('customerDetailModal');deleteCustomer('${c.id}')">🗑️ حذف</button>
           </div>
