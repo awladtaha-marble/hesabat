@@ -1314,6 +1314,10 @@
   </header>
 
   <div class="container">
+    <button type="button" onclick="openCalc()" style="display:flex;align-items:center;gap:12px;width:100%;margin-bottom:12px;padding:12px 14px;border:0;border-radius:16px;background:#0f766e;color:#fff;font:inherit;font-weight:900;text-align:right;cursor:pointer;">
+      <span style="font-size:2rem;" aria-hidden="true">🧮</span>
+      <span>حاسبة تكاليف وأسعار الرخام<small style="display:block;font-weight:400;">الدرج والشرايح 2 سم و3 سم</small></span>
+    </button>
     <!-- Due Alert Banner -->
     <div id="dueBanner" class="due-banner">
       <div>
@@ -1644,7 +1648,6 @@
         <button type="button" id="btnSaveMarbleInvoice" class="big-save-btn" style="flex:1;margin-top:0;" onclick="saveMarbleInvoice()">
           💾 حفظ الفاتورة الآن
         </button>
-        <button type="button" id="btnSaveQuote" class="btn" style="background:#0369a1;color:#fff;font-weight:900;border-radius:14px;" onclick="saveQuote()">📝 عرض سعر بس</button>
         <button type="button" id="btnDeleteCurrentInvoice" class="btn" style="display:none;background:#dc2626;color:#fff;padding:14px 16px;font-size:1rem;font-weight:900;border-radius:14px;white-space:nowrap;" onclick="deleteCurrentEditingInvoice()" title="نقل هذه الفاتورة إلى سلة المحذوفات">
           🗑️ نقل للمحذوفات
         </button>
@@ -1653,6 +1656,7 @@
   </div>
 
   <!-- Modal 2: Add / Edit Customer -->
+  <button type="button" id="partnerFab" onclick="openPartnerMenu()" style="position:fixed;left:12px;bottom:calc(92px + env(safe-area-inset-bottom, 0px));z-index:50;background:#16a34a;color:#fff;border:2px solid #fff;border-radius:999px;padding:12px 18px;font-family:inherit;font-weight:900;font-size:0.95rem;box-shadow:0 4px 14px rgba(0,0,0,.3);">📤 للشركاء</button>
 <div id="customerModal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'customerModal')">
     <div class="modal">
       <div class="modal-header">
@@ -2287,9 +2291,8 @@
         </div>
         <div class="form-group">
           <label>المبلغ (ج.م)</label>
-          <input type="number" onfocus="document.getElementById('vSuggest').innerHTML=''" id="vAmount" oninput="updateVoucherHint()" class="form-control" min="0.01" step="any" inputmode="decimal" required />
-          <div id="vSafeLabel" style="margin:12px 0 6px;font-weight:900;"></div>
-          <div id="vPayBox" onclick="showVoucherSafe()"></div>
+          <input type="number" onfocus="document.getElementById('vSuggest').innerHTML=''" id="vAmount" class="form-control" min="0.01" step="any" inputmode="decimal" required />
+          <div id="vPayBox"></div>
         </div>
         <div class="form-group">
           <label>وذلك عن</label>
@@ -2300,7 +2303,6 @@
           <input type="date" id="vDate" class="form-control" required />
         </div>
         <div id="vHint" style="font-size:.85rem;font-weight:800;color:#0369a1;margin-bottom:8px;"></div>
-        <div id="vAcc" style="display:none;background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:10px;margin-bottom:10px;font-weight:800;font-size:.9rem;"></div>
         <button type="submit" class="big-save-btn">💾 حفظ الإذن</button>
       </form>
       <div id="vList" style="margin-top:12px;"></div>
@@ -2420,7 +2422,6 @@
         <h2>🧾 فواتير البيع</h2>
         <div style="display:flex;align-items:center;gap:6px;">
           <button type="button" class="btn btn-tx" style="padding:7px 11px;font-size:0.82rem;" onclick="closeModal('invoicesArchiveModal');openMarbleInvoiceModal()">➕ فاتورة بيع جديدة</button>
-          <button type="button" class="btn btn-ledger" style="padding:7px 11px;font-size:0.82rem;" onclick="closeModal('invoicesArchiveModal');openQuotes()">📝 عروض السعر</button>
           <button class="close-btn" onclick="closeModal('invoicesArchiveModal')">✕</button>
         </div>
       </div>
@@ -2442,7 +2443,6 @@
           <button class="close-btn" onclick="closeModal('trashModal')">✕</button>
         </div>
       </div>
-      <div id="trashVouchers"></div>
       <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 11px;font-size:0.8rem;color:#991b1b;margin-bottom:10px;font-weight:700;">
         الفواتير هنا مستبعدة تماماً من الأرصدة والمخزون. يمكنك استرجاع أي فاتورة في أي وقت أو حذفها نهائياً.
       </div>
@@ -2843,7 +2843,6 @@
         appState.cashMoves = Array.isArray(loaded.cashMoves) ? loaded.cashMoves : [];
         appState.trashInvoices = Array.isArray(loaded.trashInvoices) ? loaded.trashInvoices : [];
         appState.codes = loaded.codes || {};
-        appState.activity = loaded.activity || [];
       }
       const initSearch = document.getElementById("searchInput");
       if (initSearch) initSearch.value = "";
@@ -2992,7 +2991,7 @@
       appState.customers.forEach((c) => (c.transactions || []).filter((t) => t.date === day).forEach((t) => {
         const amount = Number(t.amount || 0);
         const opening = t.opening || t.note === "رصيد افتتاحي";
-        if (t.type === "invoice" && !opening && !t.voucher) add(sales, "sales", c.name, amount);
+        if (t.type === "invoice" && !opening) add(sales, "sales", c.name, amount);
         if (t.type === "payment") add(paid, "paid", c.name, amount);
         add(discounts, "discounts", c.name, t.type === "discount" ? amount : Number(t.discount || 0));
       }));
@@ -3053,7 +3052,7 @@
       const today = todayStr();
       const log = c && c.lastReminder ? c.lastReminder : null;
       if (log && log.date === today) {
-        return { sentToday: true, time: (log.time || "") + (log.by ? " • " + log.by : ""), channel: log.channel || "واتساب" };
+        return { sentToday: true, time: log.time || "", channel: log.channel || "واتساب" };
       }
       return { sentToday: false, time: "", channel: "" };
     }
@@ -3067,7 +3066,7 @@
       const sentDate = new Date(log.date + "T00:00:00");
       const diffDays = Math.round((today - sentDate) / 86400000);
       let label = "";
-      if (diffDays <= 0) label = "آخر تذكير: النهاردة" + (log.time ? ` (${log.time})` : "") + (log.by ? ` • ${escapeHtml(log.by)}` : "");
+      if (diffDays <= 0) label = "آخر تذكير: النهاردة" + (log.time ? ` (${log.time})` : "");
       else if (diffDays === 1) label = "آخر تذكير: من يوم";
       else if (diffDays === 2) label = "آخر تذكير: من يومين";
       else if (diffDays >= 3 && diffDays <= 10) label = `آخر تذكير: من ${diffDays} أيام`;
@@ -3088,21 +3087,10 @@
       c.lastReminder = {
         date: todayStr(),
         time: formatTimeNow(),
-        channel,
-        by: window.cloudName || ""
+        channel
       };
       renderAll();
       await persistState(false);
-    }
-
-    // تنبيه لو حد بعت للزبون النهارده، وبعدها نسجل التذكير على طول
-    let reminderBefore = null;
-    function logReminder(c) {
-      const info = getTodayReminderInfo(c);
-      if (info.sentToday && !confirm(`⚠️ ${c.name} اتبعتله تذكير النهارده (${info.time}). تبعت تاني؟`)) return false;
-      reminderBefore = c.lastReminder || null;
-      markReminderSentToday(c.id, "واتساب");
-      return true;
     }
 
     async function clearReminderToday(custId) {
@@ -3308,8 +3296,6 @@
     }
 
     function openMarbleInvoiceModal(presetCustId = null) {
-      pendingQuoteId = null;
-      document.getElementById("btnSaveQuote").style.display = "";
       editingInvoiceContext = null;
       currentInvoiceItems = [];
       document.getElementById("marbleInvoiceModalTitle").textContent = "🧾 فاتورة رخام جديدة";
@@ -3348,8 +3334,6 @@
     }
 
     function openEditInvoice(custId, txId) {
-      pendingQuoteId = null;
-      document.getElementById("btnSaveQuote").style.display = "none";
       const cust = appState.customers.find((x) => x.id === custId);
       if (!cust) return;
       const txs = cust.transactions || [];
@@ -3424,99 +3408,11 @@
       openModal("marbleInvoiceModal");
     }
 
-    // ===== عروض السعر: برّه الحسابات =====
-    let pendingQuoteId = null;
-
-    async function saveQuote() {
-      const name = document.getElementById("invCustName").value.trim();
-      if (!name) return alert("من فضلك اكتب اسم الزبون");
-      if (!currentInvoiceItems.length) return alert("من فضلك أضف صنف واحد على الأقل");
-      const { gross, discount, net } = invoiceNumbers();
-      if (discount < 0 || discount > gross) return alert("الخصم لازم يكون أقل من أو يساوي الإجمالي");
-      const q = {
-        id: pendingQuoteId || "q_" + Date.now(),
-        name,
-        phone: document.getElementById("invCustPhone").value.trim(),
-        date: document.getElementById("invDate").value || todayStr(),
-        note: document.getElementById("invNote").value.trim(),
-        items: JSON.parse(JSON.stringify(currentInvoiceItems)),
-        discount,
-        amount: net
-      };
-      appState.quotes = [q].concat((appState.quotes || []).filter((x) => x.id !== q.id));
-      pendingQuoteId = null;
-      closeModal("marbleInvoiceModal");
-      openQuotes();
-      await persistState(true);
-      showToast("📝 اتحفظ عرض السعر من غير ما يدخل الحسابات");
-    }
-
-    const quoteLine = (it) => {
-      const size = it.mode === "stair" ? `${it.count} درجة × ${stairDims(it)}` : it.mode === "m2" ? `${it.count} × ${it.length}×${it.width} = ${it.areaM2} م²` : `كمية ${it.count}`;
-      return `• ${it.name} (${size}) السعر ${formatMoney(it.price)} = ${formatMoney(it.subtotal)}`;
-    };
-
-    function openQuotes() {
-      let box = document.getElementById("quotesModal");
-      if (!box) {
-        box = document.createElement("div");
-        box.id = "quotesModal";
-        box.className = "modal-backdrop";
-        document.body.appendChild(box);
-      }
-      const list = appState.quotes || [];
-      box.innerHTML = `<div class="modal"><div class="modal-header"><h2>📝 عروض السعر</h2><button class="close-btn" onclick="closeModal('quotesModal')">✕</button></div>
-        ${list.map((q) => `<div class="ledger-box-card" style="margin-bottom:9px;">
-          <strong>👤 ${escapeHtml(q.name)}</strong> • ${q.date}
-          <div style="font-size:.8rem;margin:6px 0;">${q.items.map((it) => escapeHtml(quoteLine(it))).join("<br/>")}
-          ${q.discount > 0 ? `<br/>الخصم: ${formatMoney(q.discount)}` : ""}${q.note ? `<br/>📝 ${escapeHtml(q.note)}` : ""}</div>
-          <div style="font-weight:900;margin-bottom:6px;">الإجمالي: ${formatMoney(q.amount)} ج.م</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-tx" onclick="useQuote('${q.id}')">✅ دخّله في الحساب</button>
-            <button type="button" class="btn btn-wa" onclick="shareQuote('${q.id}')">واتساب</button>
-            <button type="button" class="btn" style="background:#fee2e2;color:#dc2626;" onclick="deleteQuote('${q.id}')">حذف</button>
-          </div></div>`).join("") || '<div class="empty-state" style="padding:20px;">مفيش عروض سعر</div>'}</div>`;
-      openModal("quotesModal");
-    }
-
-    function useQuote(id) {
-      const q = (appState.quotes || []).find((x) => x.id === id);
-      if (!q) return;
-      closeModal("quotesModal");
-      openMarbleInvoiceModal();
-      pendingQuoteId = id;
-      document.getElementById("invCustName").value = q.name;
-      document.getElementById("invCustPhone").value = q.phone;
-      document.getElementById("invNote").value = q.note;
-      document.getElementById("invDiscount").value = q.discount || "";
-      currentInvoiceItems = JSON.parse(JSON.stringify(q.items));
-      renderInvoiceItemsTable();
-    }
-
-    function shareQuote(id) {
-      const q = (appState.quotes || []).find((x) => x.id === id);
-      if (!q) return;
-      openWhatsAppChat(q.phone, [`${appState.settings.shopName} - عرض سعر`, `الزبون: ${q.name}`, `التاريخ: ${q.date}`, ...q.items.map(quoteLine),
-        q.discount > 0 ? `الخصم: ${formatMoney(q.discount)}` : "", `قيمة العرض: ${formatMoney(q.amount)} ج.م`].filter(Boolean).join("\n"));
-    }
-
-    async function deleteQuote(id) {
-      if (!confirm("حذف عرض السعر ده؟")) return;
-      appState.quotes = (appState.quotes || []).filter((x) => x.id !== id);
-      openQuotes();
-      await persistState(true);
-    }
-
     function openInvoicesArchiveModal() {
       const searchEl = document.getElementById("invArchiveSearch");
       if (searchEl) searchEl.value = "";
       renderInvoicesArchive();
       openModal("invoicesArchiveModal");
-    }
-
-    function madeAt(x) {
-      const m = String(x.id || "").match(/\d{12,}/);
-      return m ? Number(m[0]) : Date.parse(x.date) || 0;
     }
 
     function renderInvoicesArchive() {
@@ -3528,7 +3424,7 @@
       const allInvoices = [];
       (appState.customers || []).forEach((c) => {
         (c.transactions || []).forEach((t) => {
-          if (t.type !== "invoice" || t.voucher) return;
+          if (t.type !== "invoice") return;
           const itemsNames = (t.items || []).map((it) => it.name).join(" ");
           const hay = `${c.name} ${c.phone || ""} ${t.date || ""} ${t.note || ""} ${itemsNames}`.toLowerCase();
           if (q && !hay.includes(q)) return;
@@ -3541,7 +3437,7 @@
         });
       });
 
-      allInvoices.sort((a, b) => madeAt(b.tx) - madeAt(a.tx));
+      allInvoices.sort((a, b) => (b.tx.date || "").localeCompare(a.tx.date || ""));
 
       if (countEl) {
         const sumAll = allInvoices.reduce((s, x) => s + Number(x.tx.amount || 0), 0);
@@ -3556,42 +3452,19 @@
       listEl.innerHTML = allInvoices.map(({ custId, custName, custPhone, tx }, idx) => {
         const itemsCount = (tx.items || []).length;
         const itemsPreview = itemsCount > 0
-          ? tx.items.map((it) => {
-              const size = it.mode === "stair" ? `${it.count} درجة × ${stairDims(it)} = ${it.linM} م.ط`
-                : it.mode === "m2" ? `${it.count} × ${it.length}×${it.width} = ${it.areaM2} م²`
-                : `كمية ${it.count}`;
-              return `<div style="padding:3px 0;">• <strong>${escapeHtml(it.name)}</strong> (${size})<br/>السعر: ${formatMoney(it.price)} — الإجمالي: <strong>${formatMoney(it.subtotal)}</strong></div>`;
-            }).join("")
+          ? tx.items.map((it) => it.mode === "stair"
+ ? `• ${escapeHtml(it.name)} (${it.count} درجة × ${it.length} = ${it.linM}م.ط)`
+ : it.mode === "m2"
+              ? `• ${escapeHtml(it.name)} (${it.count} × ${it.length}×${it.width} = ${it.areaM2}م²)`
+              : `• ${escapeHtml(it.name)} (كمية ${it.count})`
+            ).join("<br/>")
           : escapeHtml(tx.note || "قيد حساب");
-
-        const cust = appState.customers.find((c) => c.id === custId);
-        const txs = cust.transactions || [];
-        const next = txs[txs.indexOf(tx) + 1];
-        const pay = next && next.type === "payment" && (next.note || "").startsWith("دفعة مع الفاتورة") ? next : null;
-        const paid = pay ? Number(pay.amount || 0) : 0;
-        const method = pay ? ((pay.note.match(/\((.+)\)/) || [])[1] || "") : "";
-        const discount = Number(tx.discount || 0);
-        const names = (tx.items || []).map((it) => it.name).join(" + ");
-        const userNote = itemsCount > 0 && (tx.note || "").startsWith(names + " (") ? tx.note.slice(names.length + 2, -1) : "";
-        const sumM2 = (tx.items || []).reduce((s, it) => s + (it.mode === "m2" ? Number(it.areaM2 || 0) : 0), 0);
-        const sumLin = (tx.items || []).reduce((s, it) => s + (it.mode === "stair" ? Number(it.linM || 0) : 0), 0);
-        const details = [
-          sumM2 > 0 ? `إجمالي المتر المربع: ${sumM2.toFixed(3)} م²` : "",
-          sumLin > 0 ? `إجمالي المتر الطولي: ${sumLin.toFixed(2)} م.ط` : "",
-          discount > 0 ? `قبل الخصم: ${formatMoney(Number(tx.amount) + discount)}` : "",
-          discount > 0 ? `الخصم: ${formatMoney(discount)}` : "",
-          `صافي الفاتورة: <strong>${formatMoney(tx.amount)}</strong>`,
-          `المدفوع مع الفاتورة: <strong>${formatMoney(paid)}</strong>${method ? " (" + escapeHtml(method) + ")" : ""}`,
-          `الباقي من الفاتورة: <strong>${formatMoney(Number(tx.amount) - paid)}</strong>`,
-          `المتبقي الكلي على الزبون: <strong style="color:var(--danger);">${formatMoney(calcCustomerTotals(cust).remaining)}</strong>`,
-          userNote ? `📝 ملاحظة: ${escapeHtml(userNote)}` : ""
-        ].filter(Boolean).join("<br/>");
 
         return `
           <div class="ledger-box-card is-due" style="margin-bottom:9px;">
             <div class="ledger-box-top">
               <div>
-                <strong>#${idx + 1} • 👤 ${escapeHtml(custName)}</strong>${tx.by ? `<div style="font-size:.72rem;color:var(--muted);">✍️ ${escapeHtml(tx.by)}</div>` : ""}
+                <strong>#${idx + 1} • 👤 ${escapeHtml(custName)}</strong>
                 <div style="font-size:0.76rem;color:var(--muted);">📅 ${tx.date || "-"} ${custPhone ? "• 📱 " + escapeHtml(custPhone) : ""}</div>
               </div>
               <span class="ledger-box-amt due">${formatMoney(tx.amount)}</span>
@@ -3599,7 +3472,6 @@
             <div style="font-size:0.8rem;color:#334155;margin:6px 0;padding:6px 8px;background:#f8fafc;border-radius:8px;border:1px dashed #cbd5e1;">
               ${itemsPreview}
             </div>
-            <div style="font-size:0.8rem;color:#334155;margin-bottom:6px;">${details}</div>
             <div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px;">
               <button type="button" class="btn btn-cal" style="padding:6px 10px;font-size:0.78rem;" onclick="closeModal('invoicesArchiveModal');openEditInvoice('${custId}','${tx.id}')">✏️ تعديل</button>
               <button type="button" class="btn" style="background:#fee2e2;color:#dc2626;padding:6px 10px;font-size:0.78rem;font-weight:800;" onclick="deleteInvoiceFromArchive('${custId}','${tx.id}')">🗑️ حذف</button>
@@ -3693,66 +3565,7 @@
       renderTrashModal();
     }
 
-    function renderTrashVouchers() {
-      const box = document.getElementById("trashVouchers");
-      const list = appState.trashVouchers || [];
-      box.innerHTML = list.length ? `<h3>🧾 أذون وحركات وزباين ممسوحين (${list.length})</h3>` + list.map((x) => {
-        if (x.cust) return `<div class="ledger-box-card" style="margin-bottom:8px;"><strong>👤 ${escapeHtml(x.cust.name)} • ${(x.cust.transactions || []).length} حركة</strong>
-          <div style="font-size:.78rem;">اتمسح ${x.at}</div>
-          <button type="button" class="btn btn-tx" onclick="restoreVoucher('${x.id}')">↩️ استرجاع</button></div>`;
-        const c = appState.customers.find((k) => k.id === x.custId);
-        const title = x.v ? `${vTitle(x.v)} • ${escapeHtml(x.v.name)}` : `${x.tx.type === "payment" ? "دفعة" : x.tx.type === "discount" ? "خصم" : "مبلغ عليه"} • ${escapeHtml(c ? c.name : "")}`;
-        return `<div class="ledger-box-card" style="margin-bottom:8px;"><strong>${title} • ${formatMoney((x.v || x.tx).amount)}</strong>
-          <div style="font-size:.78rem;">تاريخها ${(x.v || x.tx).date} • اتمسحت ${x.at}</div>
-          <button type="button" class="btn btn-tx" onclick="restoreVoucher('${x.id}')">↩️ استرجاع</button></div>`;
-      }).join("") : "";
-    }
-
-    async function restoreVoucher(id) {
-      const x = (appState.trashVouchers || []).find((k) => k.id === id);
-      if (!x) return;
-      if (x.cust) {
-        const same = appState.customers.find((k) => k.name === x.cust.name);
-        if (same) {
-          if (!confirm(`فيه زبون بنفس الاسم "${same.name}". أضم الحسابين على بعض؟`)) return;
-          same.transactions = (same.transactions || []).concat(x.cust.transactions || []);
-          (appState.vouchers || []).forEach((v) => { if (v.custId === x.cust.id) v.custId = same.id; });
-          appState.trashVouchers.forEach((k) => {
-            if (k.custId === x.cust.id) k.custId = same.id;
-            if (k.v && k.v.custId === x.cust.id) k.v.custId = same.id;
-          });
-        } else appState.customers.unshift(x.cust);
-        appState.trashVouchers = appState.trashVouchers.filter((k) => k.id !== id);
-        renderTrashModal();
-        renderAll();
-        await persistState(true);
-        return showToast("↩️ الزبون رجع بحسابه");
-      }
-      const v = x.v;
-      const custId = v ? v.custId : x.custId;
-      const c = appState.customers.find((k) => k.id === custId);
-      if (custId && !c) return alert("الزبون نفسه اتمسح، مقدرش أرجع الحركة.");
-      if (x.tx) c.transactions = (c.transactions || []).concat(x.tx);
-      if (v) {
-        if (appState.vouchers.some((k) => k.type === v.type && k.no === v.no)) v.no = Math.max(...appState.vouchers.filter((k) => k.type === v.type).map((k) => k.no)) + 1;
-        v.alloc = (v.alloc || []).map((a) => {
-          const p = (appState.purchaseInvoices || []).find((k) => k.id === a.id);
-          if (!p) return a;
-          const amount = Math.min(a.amount, Math.max(0, Number(p.totalAmount || 0) - Number(p.paidAmount || 0)));
-          p.paidAmount = Math.round((Number(p.paidAmount || 0) + amount) * 100) / 100;
-          return { id: a.id, amount };
-        });
-        appState.vouchers.unshift(v);
-      }
-      appState.trashVouchers = appState.trashVouchers.filter((k) => k.id !== id);
-      renderTrashModal();
-      renderAll();
-      await persistState(true);
-      showToast("↩️ رجعت");
-    }
-
     function renderTrashModal() {
-      renderTrashVouchers();
       appState.trashInvoices = Array.isArray(appState.trashInvoices) ? appState.trashInvoices : [];
       const list = appState.trashInvoices;
       const saleCnt = list.filter((x) => x.kind === "sale").length;
@@ -4416,10 +4229,6 @@ function setItemMode(mode) {
       }
 
       invTx.discount = discount;
-      if (pendingQuoteId) {
-        appState.quotes = (appState.quotes || []).filter((x) => x.id !== pendingQuoteId);
-        pendingQuoteId = null;
-      }
       syncSavedItemsFromHistory();
       closeModal("marbleInvoiceModal");
       renderAll();
@@ -5076,7 +4885,6 @@ function setItemMode(mode) {
         if (payMethods) lines.push(payMethods);
       }
       lines.push(`شكراً لتعاونكم.`);
-      if (remaining > 0 && !logReminder(c)) return;
       openWhatsAppChat(c.phone, lines.join("\n"));
     }
 
@@ -5158,7 +4966,6 @@ function setItemMode(mode) {
         </div>
 
         <button type="button" class="btn btn-wa" style="width:100%;padding:13px;margin-bottom:8px;background:#0f766e;" onclick="sendCustomerToPartners('${c.id}')">📤 ابعت للشركاء</button>
-        <button type="button" class="btn btn-ledger" style="width:100%;padding:13px;margin-bottom:8px;" onclick="setPromise('${c.id}')">🤝 وعد بالدفع${c.promise ? " (" + c.promise.date + ")" : ""}</button>
         <div class="grid-3">
           <button type="button" class="btn btn-inv-new" style="padding:9px 6px;font-size:0.82rem;" onclick="closeModal('customerDetailModal');openMarbleInvoiceModal('${c.id}')">🧾 فاتورة</button>
           <button type="button" class="btn btn-ledger" style="padding:9px 6px;font-size:0.82rem;" onclick="closeModal('customerDetailModal');openLedgerModal('${c.id}')">📋 الكشف</button>
@@ -5305,12 +5112,10 @@ function setItemMode(mode) {
 
     async function deleteCustomer(custId) {
       if (!confirm("هل أنت متأكد من حذف هذا الزبون وجميع فواتيره؟")) return;
-      const gone = appState.customers.find((c) => c.id === custId);
-      if (gone) appState.trashVouchers = [{ id: "tv_" + Date.now(), at: todayStr(), cust: gone }].concat(appState.trashVouchers || []);
       appState.customers = appState.customers.filter((c) => c.id !== custId);
       renderAll();
       await persistState(true);
-      showToast("🗑️ الزبون راح سلة المحذوفات");
+      showToast("🗑️ تم حذف الزبون");
     }
 
     function setTxType(type) {
@@ -5642,12 +5447,6 @@ function setItemMode(mode) {
     }
 
     function dismissPendingReminder() {
-      const c = pendingReminderConfirm && appState.customers.find((x) => x.id === pendingReminderConfirm.custId);
-      if (c) {
-        c.lastReminder = reminderBefore;
-        renderAll();
-        persistState(false);
-      }
       pendingReminderConfirm = null;
       closeModal("pendingReminderModal");
       showToast("ℹ️ لم يتم احتساب التذكير كمرسَل");
@@ -5657,7 +5456,6 @@ function setItemMode(mode) {
       const c = appState.customers.find((x) => x.id === custId);
       if (!c) return;
 
-      if (!logReminder(c)) return;
       const msg = buildCustomerReminderMsg(c);
       openWhatsAppChat(c.phone, msg);
 
@@ -5779,15 +5577,7 @@ function setItemMode(mode) {
         return;
       }
 
-      const linked = (appState.vouchers || []).find((v) => v.txId === txId);
-      if (linked) {
-        await deleteVoucher(linked.id);
-        openLedgerModal(custId);
-        return;
-      }
-
       if (!confirm("حذف هذه الحركة من كشف الحساب؟")) return;
-      appState.trashVouchers = [{ id: "tv_" + Date.now(), at: todayStr(), custId, tx }].concat(appState.trashVouchers || []);
       c.transactions = (c.transactions || []).filter((t) => t.id !== txId);
       openLedgerModal(custId);
       renderAll();
@@ -5825,7 +5615,6 @@ function setItemMode(mode) {
         payMethods ? `\n${payMethods}` : ""
       ].filter(Boolean).join("\n");
 
-      if (remaining > 0 && !logReminder(c)) return;
       openWhatsAppChat(c.phone, msg);
     }
 
@@ -7000,7 +6789,7 @@ function setItemMode(mode) {
         });
       });
 
-      list.sort((a, b) => madeAt(b) - madeAt(a));
+      list.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
       return list;
     }
 
@@ -7632,15 +7421,6 @@ function setItemMode(mode) {
         items: JSON.parse(JSON.stringify(currentPurchaseItems))
       });
 
-      const pur = appState.purchaseInvoices[0];
-      (appState.vouchers || []).filter((v) => v.name === supplier).forEach((v) => {
-        const part = Math.min(voucherCredit(v), Math.max(0, pur.totalAmount - pur.paidAmount));
-        if (part > 0) {
-          pur.paidAmount = Math.round((pur.paidAmount + part) * 100) / 100;
-          v.alloc = (v.alloc || []).concat({ id: pur.id, amount: part });
-          alert(`اتخصم ${formatMoney(part)} ج.م من رصيدك القديم عند ${supplier}`);
-        }
-      });
       syncSavedItemsFromHistory();
       renderSavedItemsSuggestions();
       closeModal("purchaseInvoiceModal");
@@ -7944,14 +7724,7 @@ function setItemMode(mode) {
       openModal("voucherModal");
     }
 
-    function showVoucherSafe() {
-      const picked = document.querySelector("#vPayBox button.active");
-      if (!picked) return;
-      document.getElementById("vSafeLabel").textContent = `🔐 ${vType === "in" ? "هتقبض في" : "هتصرف من"} خزنة: ${picked.textContent} — رصيدها ${formatMoney(walletBalance(walletOf(picked.dataset.v)))}`;
-    }
-
     function setVoucherType(t) {
-      setTimeout(showVoucherSafe, 0);
       vType = t;
       document.querySelectorAll("#vType button").forEach((b) => (b.className = b.dataset.t === t ? "active " + t : ""));
       document.getElementById("vNameLabel").textContent = t === "in" ? "استلمنا من" : "صرفنا إلى";
@@ -8018,26 +7791,8 @@ function setItemMode(mode) {
       const name = document.getElementById("vName").value.trim();
       let txt = "";
       if (name && vType === "in") txt = vCustomer(name) ? "هيتخصم من حساب الزبون" : "الاسم مش زبون مسجل — هيتحفظ إذن بس";
-      if (name && vType === "out") txt = isSupplierName(name) ? "هيتخصم من حساب المورد" : vCustomer(name) ? "هيتسجل على حساب الزبون" : "هيتحفظ إذن صرف (مصروف) بس";
+      if (name && vType === "out") txt = vSupplierInvoices(name).length ? "هيتخصم من حساب المورد" : "هيتحفظ إذن صرف (مصروف) بس";
       document.getElementById("vHint").textContent = txt;
-      showVoucherAccount(name);
-    }
-
-    function showVoucherAccount(name) {
-      const box = document.getElementById("vAcc");
-      const amount = Math.max(0, Number(document.getElementById("vAmount").value || 0));
-      const picked = vPicked && (appState.customers || []).find((x) => x.id === vPicked.id);
-      const c = name ? picked || vCustomer(name) : null;
-      const isSup = vType === "out" && isSupplierName(name);
-      const a = name ? voucherAccount(vType, name, isSup ? null : c) : null;
-      box.style.display = a ? "block" : "none";
-      if (!a) return;
-      const [due, adv] = a.kind === "sup" ? ["ليه", "لينا عنده"] : ["عليه", "له"];
-      const bal = (n) => n > 0.004 ? `${due} ${formatMoney(n)} ج.م` : n < -0.004 ? `${adv} ${formatMoney(-n)} ج.م` : "خالص ✓";
-      const after = a.prev + (a.kind === "cust" && vType === "out" ? amount : -amount);
-      box.innerHTML = `<div>الحساب السابق: ${bal(a.prev)}</div>
-        <div>${vType === "in" ? "المقبوض" : "المصروف"}: ${formatMoney(amount)} ج.م</div>
-        <div style="color:#1e3a8a;">الحساب اللاحق: ${bal(after)}</div>`;
     }
 
     async function saveVoucher(e) {
@@ -8055,20 +7810,18 @@ function setItemMode(mode) {
         reason: document.getElementById("vReason").value.trim(),
         date: document.getElementById("vDate").value || todayStr()
       };
-      const isSup = v.type === "out" && isSupplierName(name);
-      const c = isSup ? null : (vPicked && appState.customers.find((x) => x.id === vPicked.id)) || vCustomer(name);
+      const c = v.type === "in" ? (vPicked && appState.customers.find((x) => x.id === vPicked.id)) || vCustomer(name) : null;
       const owner = c || vCustomer(name);
       if (owner && v.phone) owner.phone = v.phone;
       v.acc = voucherAccount(v.type, name, c);
-      if (v.acc) v.acc.after = v.acc.prev + (c && v.type === "out" ? amount : -amount);
+      if (v.acc) v.acc.after = v.acc.prev - (v.acc.kind === "cust" ? amount : Math.min(amount, Math.max(0, v.acc.prev)));
       if (c) {
         v.custId = c.id;
         v.txId = "tx_" + v.id;
         c.transactions = c.transactions || [];
-        c.transactions.push({ id: v.txId, type: v.type === "in" ? "payment" : "invoice", ...(v.type === "out" ? { voucher: true } : {}), amount, date: v.date, note: `${vTitle(v)} (${v.method})` });
+        c.transactions.push({ id: v.txId, type: "payment", amount, date: v.date, note: `${vTitle(v)} (${v.method})` });
       }
-      if (isSup) {
-        v.supplier = true;
+      if (v.type === "out") {
         let left = amount;
         v.alloc = [];
         vSupplierInvoices(name).slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach((p) => {
@@ -8093,7 +7846,7 @@ function setItemMode(mode) {
       document.getElementById("vList").innerHTML = (appState.vouchers || []).map((v) => `
         <div class="ledger-box-card ${v.type === "in" ? "is-paid" : "is-due"}" style="margin-bottom:8px;">
           <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"><strong>${vTitle(v)}</strong><strong><bdi>${formatMoney(v.amount)} ج</bdi></strong></div>
-          <div style="font-size:.8rem;color:var(--muted);">${escapeHtml(v.name)}${v.phone ? ` • <bdi>${escapeHtml(v.phone)}</bdi>` : ""} • ${v.date} • ${v.method}${v.reason ? " • " + escapeHtml(v.reason) : ""}${v.by ? " • ✍️ " + escapeHtml(v.by) : ""}</div>
+          <div style="font-size:.8rem;color:var(--muted);">${escapeHtml(v.name)}${v.phone ? ` • <bdi>${escapeHtml(v.phone)}</bdi>` : ""} • ${v.date} • ${v.method}${v.reason ? " • " + escapeHtml(v.reason) : ""}</div>
           <div style="display:flex;gap:6px;margin-top:6px;">
             <button type="button" class="btn btn-wa" style="flex:1;" onclick="shareVoucher('${v.id}')">واتساب</button>
             <button type="button" class="btn" style="background:#fee2e2;color:#dc2626;" onclick="deleteVoucher('${v.id}')">حذف</button>
@@ -8101,29 +7854,19 @@ function setItemMode(mode) {
         </div>`).join("");
     }
 
-    const isSupplierName = (name) => !!codeStore().sup[name] || vSupplierInvoices(name).length > 0;
-    // الزيادة المدفوعة للمورد = قيمة الإذن ناقص اللي اتوزع على فواتير لسه موجودة
-    const voucherCredit = (v) => {
-      if (!v.supplier) return 0;
-      const live = new Set((appState.purchaseInvoices || []).map((p) => p.id));
-      return Math.max(0, Math.round((v.amount - (v.alloc || []).filter((a) => live.has(a.id)).reduce((s, a) => s + a.amount, 0)) * 100) / 100);
-    };
-    const supplierCredit = (name) => (appState.vouchers || []).filter((v) => v.name === name).reduce((s, v) => s + voucherCredit(v), 0);
-
     function voucherAccount(type, name, c) {
       if (c) {
         const t = calcCustomerTotals(c);
         return { kind: "cust", total: t.total, discount: t.discount, paid: t.paid, prev: t.remaining > 0 ? t.remaining : -t.credit };
       }
       const list = type === "out" ? vSupplierInvoices(name) : [];
-      const credit = type === "out" ? supplierCredit(name) : 0;
-      if (!list.length && !(type === "out" && isSupplierName(name))) return null;
+      if (!list.length) return null;
       const sum = (f) => Math.round(list.reduce((s, p) => s + f(p), 0) * 100) / 100;
       return {
         kind: "sup",
         total: sum((p) => Number(p.totalAmount || 0)),
         paid: sum((p) => Number(p.paidAmount || 0)),
-        prev: Math.round((sum((p) => Math.max(0, Number(p.totalAmount || 0) - Number(p.paidAmount || 0))) - credit) * 100) / 100
+        prev: sum((p) => Math.max(0, Number(p.totalAmount || 0) - Number(p.paidAmount || 0)))
       };
     }
 
@@ -8134,7 +7877,7 @@ function setItemMode(mode) {
         const i = c.transactions.findIndex((t) => t.id === v.txId);
         if (i >= 0) {
           a = voucherAccount(v.type, v.name, { ...c, transactions: c.transactions.slice(0, i) });
-          a.after = a.prev + (v.type === "out" && a.kind === "cust" ? v.amount : -v.amount);
+          a.after = a.prev - v.amount;
         }
       }
       if (!a) return {};
@@ -8183,7 +7926,6 @@ function setItemMode(mode) {
       const v = appState.vouchers.find((x) => x.id === id);
       if (!v || !confirm(`حذف ${vTitle(v)}؟ الحساب هيرجع زي ما كان.`)) return;
       const c = appState.customers.find((x) => x.id === v.custId);
-      appState.trashVouchers = [{ id: "tv_" + Date.now(), at: todayStr(), v, tx: c && c.transactions.find((t) => t.id === v.txId) }].concat(appState.trashVouchers || []);
       if (c) c.transactions = c.transactions.filter((t) => t.id !== v.txId);
       (v.alloc || []).forEach((a) => {
         const p = appState.purchaseInvoices.find((x) => x.id === a.id);
@@ -8211,22 +7953,22 @@ function setItemMode(mode) {
 
     function cashEntries() {
       const list = [];
-      const add = (w, amount, date, label, id, manualId, by) => { if (w && amount) list.push({ by, w, amount: Number(amount), date: date || "", label, id: String(id || ""), manualId }); };
+      const add = (w, amount, date, label, id, manualId) => { if (w && amount) list.push({ w, amount: Number(amount), date: date || "", label, id: String(id || ""), manualId }); };
       (appState.customers || []).forEach((c) => (c.transactions || []).forEach((t) => {
-        if (t.type === "payment") add(walletOf(t.note), t.amount, t.date, "من " + c.name, t.id, undefined, t.by);
+        if (t.type === "payment") add(walletOf(t.note), t.amount, t.date, "من " + c.name, t.id);
       }));
-      (appState.purchaseInvoices || []).forEach((p) => (p.payLog || []).forEach((x) => add(walletOf(x.method), -x.amount, x.date, "للمورد " + p.supplier, p.id, undefined, x.by)));
+      (appState.purchaseInvoices || []).forEach((p) => (p.payLog || []).forEach((x) => add(walletOf(x.method), -x.amount, x.date, "للمورد " + p.supplier, p.id)));
       (appState.vouchers || []).forEach((v) => {
-        if (v.type === "out") add(walletOf(v.method), -v.amount, v.date, `إذن صرف ${v.no} - ${v.name}`, v.id, undefined, v.by);
-        else if (!v.custId) add(walletOf(v.method), v.amount, v.date, `إذن قبض ${v.no} - ${v.name}`, v.id, undefined, v.by);
+        if (v.type === "out") add(walletOf(v.method), -v.amount, v.date, `إذن صرف ${v.no} - ${v.name}`, v.id);
+        else if (!v.custId) add(walletOf(v.method), v.amount, v.date, `إذن قبض ${v.no} - ${v.name}`, v.id);
       });
       (appState.cashMoves || []).forEach((m) => {
         const note = m.note ? " - " + m.note : "";
         if (m.type === "move") {
-          add(m.w, -m.amount, m.date, "تحويل إلى " + WALLETS[m.to] + note, m.id, m.id, m.by);
-          add(m.to, m.amount, m.date, "تحويل من " + WALLETS[m.w] + note, m.id, m.id, m.by);
+          add(m.w, -m.amount, m.date, "تحويل إلى " + WALLETS[m.to] + note, m.id, m.id);
+          add(m.to, m.amount, m.date, "تحويل من " + WALLETS[m.w] + note, m.id, m.id);
         } else {
-          add(m.w, m.type === "out" ? -m.amount : m.amount, m.date, (m.type === "set" ? "تظبيط رصيد" : m.type === "in" ? "إيداع" : "سحب") + note, m.id, m.id, m.by);
+          add(m.w, m.type === "out" ? -m.amount : m.amount, m.date, (m.type === "set" ? "تظبيط رصيد" : m.type === "in" ? "إيداع" : "سحب") + note, m.id, m.id);
         }
       });
       return list;
@@ -8536,130 +8278,6 @@ function setItemMode(mode) {
   .fab-bar>.fab,.fab-bar>.fab-secondary{font-size:0.82rem!important;font-weight:800!important;min-height:60px!important;min-width:0!important;line-height:1.3!important;padding:6px 4px!important;white-space:normal!important;}
   body{padding-bottom:100px!important;}
 </style>
-<style>
-#homeDash{display:none}
-body.home #homeDash{display:block}
-body.home .container>*:not(#homeDash){display:none!important}
-body.home .container{padding-bottom:80px}
-body.home .fab-bar,body.home #partnerFab,body.home #cloudNews,body.home #cloudPartners{display:none!important}
-body:not(.home) #homeBack{display:block}
-#homeBack{display:none;width:100%;margin-bottom:10px}
-.home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
-.home-tile{min-height:104px;border:0;border-radius:16px;background:#fff;color:#111;box-shadow:0 3px 12px #0001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:900 .85rem inherit;font-family:inherit;cursor:pointer}
-.home-tile b{font-size:1.9rem;line-height:1.2}
-.home-row{width:100%;display:flex;justify-content:space-between;align-items:center;border-radius:14px;padding:12px 16px;margin-bottom:8px;font-family:inherit;font-weight:900;font-size:.95rem}
-</style>
-<script>
-(function () {
-  const dash = document.createElement("div");
-  dash.id = "homeDash";
-  const tiles = [
-    ["🧾", "فواتير المبيعات", () => openInvoicesArchiveModal()],
-    ["📥", "فواتير الشراء", () => openInventoryModal("purchases")],
-    ["🔐", "الخزنة", () => openSafeModal()],
-    ["👥", "العملاء", () => showCustomersView()],
-    ["🏭", "الموردين", () => openInventoryModal("suppliers")],
-    ["📦", "المخزن", () => openInventoryModal("stock")],
-    ["⬇️", "إذن قبض", () => { openVoucherModal(); setVoucherType("in"); }],
-    ["⬆️", "إذن صرف", () => { openVoucherModal(); setVoucherType("out"); }],
-    ["💸", "المصروفات", () => { openCustomerModal(); setEntryType("exp"); }],
-    ["📊", "تقرير اليوم", () => sendDailyPartnerReport()],
-    ["🔔", "الجديد", () => document.getElementById("cloudNews").click()],
-    ["🤝", "الشركاء", () => { const b = document.getElementById("cloudPartners"); if (b.style.display === "none") alert("إضافة الشركاء لصاحب المحل بس"); else b.click(); }]
-  ];
-  dash.innerHTML = `<div class="home-row" style="background:#fff;color:#111;"><span>فلوسنا بره</span><span id="homeDue" style="color:#b91c1c;"></span></div>
-    <button type="button" id="homeRemind" class="home-row" style="border:1.5px solid #f59e0b;background:#fffbeb;color:#92400e;"><span>🔔 تذكير العملاء (مواعيد النهارده)</span><span id="homeRemindCount"></span></button>
-    <div class="home-grid">${tiles.map((t, i) => `<button type="button" class="home-tile" data-i="${i}"><b>${t[0]}</b>${t[1]}</button>`).join("")}</div>
-    <button type="button" class="big-save-btn" id="homeNew" style="width:100%;margin-bottom:8px;">➕ فاتورة جديدة</button>`;
-  const box = document.querySelector(".container");
-  const back = document.createElement("button");
-  back.type = "button";
-  back.id = "homeBack";
-  back.className = "btn btn-ledger";
-  back.textContent = "⬅ رجوع للرئيسية";
-  box.prepend(dash, back);
-  dash.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => tiles[b.dataset.i][2]()));
-  dash.querySelector("#homeNew").onclick = () => openMarbleInvoiceModal();
-  window.showCustomersView = () => { document.body.classList.remove("home"); setFilter("all"); window.scrollTo(0, 0); };
-  dash.querySelector("#homeRemind").onclick = () => { document.body.classList.remove("home"); showDueCustomers(); };
-  back.onclick = () => { document.body.classList.add("home"); window.scrollTo(0, 0); };
-  function refresh() {
-    let owed = 0, due = 0;
-    const today = todayStr();
-    (appState.customers || []).forEach((c) => {
-      const r = calcCustomerTotals(c).remaining;
-      if (r > 0) owed += r;
-      if (r > 0 && c.nextReminderDate && c.nextReminderDate <= today) due++;
-    });
-    document.getElementById("homeDue").textContent = formatMoney(owed);
-    document.getElementById("homeRemindCount").textContent = due;
-  }
-  const render = renderAll;
-  renderAll = function () { render.apply(this, arguments); refresh(); };
-  const goHome = goHomeDashboard;
-  goHomeDashboard = function () { goHome.apply(this, arguments); document.body.classList.add("home"); };
-  document.body.classList.add("home");
-  refresh();
-})();
-</script>
-<style>
-@media (min-width:1000px) and (pointer:fine){
-  html{font-size:18px}
-  .container{max-width:1400px!important;width:96%!important}
-  .home-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
-  .home-tile{min-height:170px;font-size:1.05rem}
-  .home-tile b{font-size:3rem}
-  .modal{max-width:900px!important;width:90%!important}
-  #customersList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
-  .fab-bar{max-width:900px;margin:0 auto}
-}
-</style>
-<script>
-document.addEventListener("keydown", (e) => {
-  const el = e.target;
-  if (e.key !== "Enter" || e.isComposing || !matchMedia("(pointer:fine)").matches || !el.matches("input,select")) return;
-  const box = el.closest(".modal");
-  if (!box) return;
-  e.preventDefault();
-  const fields = [...box.querySelectorAll("input,select")].filter((x) => !x.disabled && !x.readOnly && x.type !== "hidden" && x.offsetParent);
-  if (["itemPriceM2", "itemPriceQty", "stPrice"].includes(el.id)) {
-    addInvoiceItem();
-    const name = document.getElementById("itemName");
-    if (!name.value) name.focus();
-    return;
-  }
-  const next = fields[fields.indexOf(el) + 1];
-  if (next) { next.focus(); if (next.select) next.select(); }
-}, true);
-</script>
-<script>
-(function () {
-  const box = document.createElement("div");
-  box.style.cssText = "border:2px solid #f59e0b;background:#fffbeb;color:#111;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:900;line-height:2;";
-  document.getElementById("invRemainingDisplay").closest(".grid-2").after(box);
-  const signed = (n) => (n < 0 ? `له ${formatMoney(-n)}` : formatMoney(n));
-  function show() {
-    const name = document.getElementById("invCustName").value.trim();
-    const ctx = editingInvoiceContext;
-    const cust = appState.customers.find((c) => c.name === name);
-    let prev = 0;
-    if (cust) {
-      prev = calcCustomerTotals(cust).net;
-      if (ctx && ctx.custId === cust.id) {
-        const tx = (id) => (cust.transactions || []).find((t) => t.id === id);
-        const old = tx(ctx.txId), pay = tx(ctx.linkedPayTxId);
-        prev += (pay ? Number(pay.amount) : 0) - (old ? Number(old.amount) : 0);
-      }
-    }
-    const { net, paid } = invoiceNumbers();
-    const round = (n) => Math.round(n * 100) / 100;
-    box.innerHTML = `<div>الحساب السابق: ${signed(round(prev))}</div><div>+ الفاتورة دي: ${formatMoney(net)}</div><div>− المدفوع: ${formatMoney(paid)}</div><div style="border-top:1.5px solid #f59e0b;font-size:1.15rem;color:#b91c1c;">الإجمالي اللي هيتبقى عليه: ${signed(round(prev + net - paid))}</div>`;
-  }
-  const modal = document.getElementById("marbleInvoiceModal");
-  ["input", "change", "click", "keyup", "focusin"].forEach((ev) => modal.addEventListener(ev, () => setTimeout(show, 0)));
-  new MutationObserver(() => setTimeout(show, 0)).observe(modal, { attributes: true, attributeFilter: ["class", "style"] });
-})();
-</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -8670,7 +8288,6 @@ document.addEventListener("keydown", (e) => {
 </div>
 <div id="cloudBar" style="display:none;position:fixed;right:12px;bottom:calc(92px + env(safe-area-inset-bottom, 0px));z-index:50;gap:6px;">
   <button type="button" id="cloudStatus" style="background:#0f172a;color:#fff;border:0;border-radius:999px;padding:10px 14px;font:800 .8rem inherit;">☁️</button>
-  <button type="button" id="cloudNews" style="background:#b45309;color:#fff;border:0;border-radius:999px;padding:10px 14px;font:800 .8rem inherit;">🔔 الجديد</button>
   <button type="button" id="cloudPartners" style="background:#0369a1;color:#fff;border:0;border-radius:999px;padding:10px 14px;font:800 .8rem inherit;">👥 الشركاء</button>
 </div>
 <script>
@@ -8702,7 +8319,7 @@ document.addEventListener("keydown", (e) => {
   const metaRef = db.doc("state/meta"), accessRef = db.doc("config/access");
   const chunkRef = (i) => db.doc("state/c" + i);
   const localSave = persistState;
-  const LISTS = ["customers", "savedItems", "purchaseInvoices", "stockAudits", "vouchers", "cashMoves", "trashInvoices", "activity", "quotes", "notes", "trashVouchers", "imports"];
+  const LISTS = ["customers", "savedItems", "purchaseInvoices", "stockAudits", "vouchers", "cashMoves", "trashInvoices"];
   let role = null, email = "", ready = false, synced = "", queue = Promise.resolve(), stop = null;
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -8731,87 +8348,10 @@ document.addEventListener("keydown", (e) => {
     synced = JSON.stringify(appState);
     await localSave(false);
     renderAll();
-    badge();
     status("☁️ متزامن ✓");
   }
 
-  function changes(a, b) {
-    const out = [];
-    const money = (n) => `${Number(n || 0).toLocaleString("en-US")} ج.م`;
-    const byId = (list) => new Map((list || []).map((x) => [x.id, x]));
-    const kind = { invoice: "فاتورة / مبلغ عليه", payment: "دفعة", discount: "خصم" };
-    const diff = (x, y, added, edited, removed) => {
-      const before = byId(x), after = byId(y);
-      after.forEach((v, id) => {
-        const old = before.get(id);
-        if (!old) added(v);
-        else if (edited && JSON.stringify(old) !== JSON.stringify(v)) edited(v);
-      });
-      before.forEach((v, id) => { if (!after.has(id) && removed) removed(v); });
-    };
-    const txs = (name, x, y) => diff(x, y,
-      (t) => out.push({ text: `➕ ${name}: ${kind[t.type] || "حركة"} ${money(t.amount)}`, t: t.id }),
-      (t) => out.push({ text: `✏️ ${name}: تعديل ${kind[t.type] || "حركة"} ${money(t.amount)}`, t: t.id }),
-      (t) => out.push(`🗑️ ${name}: حذف ${kind[t.type] || "حركة"} ${money(t.amount)}`));
-    const old = byId(a.customers);
-    diff(a.customers, b.customers,
-      (c) => { out.push(`👤 زبون جديد: ${c.name}`); txs(c.name, [], c.transactions); },
-      (c) => {
-        const r = c.lastReminder;
-        if (r && JSON.stringify(r) !== JSON.stringify(old.get(c.id).lastReminder)) out.push(`🔔 تذكير اتبعت لـ ${c.name} (${r.time || ""})`);
-        if (c.promise && JSON.stringify(c.promise) !== JSON.stringify(old.get(c.id).promise)) out.push(`🤝 ${c.name} وعد يدفع يوم ${c.promise.date}`);
-        txs(c.name, old.get(c.id).transactions, c.transactions);
-      },
-      (c) => out.push(`🗑️ حذف الزبون: ${c.name}`));
-    const voucher = (v) => `${v.type === "in" ? "إذن قبض من" : "إذن صرف لـ"} ${v.name}: ${money(v.amount)}`;
-    diff(a.notes, b.notes, (n) => out.push(`📢 ${n.type}: ${n.text}`), (n) => n.done && out.push(`✅ خلصت: ${n.text}`));
-    diff(a.vouchers, b.vouchers, (v) => out.push({ text: `📄 ${voucher(v)}`, v: v.id }), null, (v) => out.push(`🗑️ حذف ${voucher(v)}`));
-    diff(a.purchaseInvoices, b.purchaseInvoices, (x) => out.push({ text: `📥 فاتورة شراء جديدة من ${x.supplier}`, p: x.id }), (x) => out.push({ text: `✏️ تعديل فاتورة شراء ${x.supplier}`, p: x.id }), () => out.push("🗑️ حذف فاتورة شراء"));
-    return out;
-  }
-
-  const unseen = () => (appState.activity || []).filter((x) => x.by !== email && x.at > Number(get("cloudSeen") || 0)).length;
-  function badge() {
-    const n = unseen();
-    document.getElementById("cloudNews").textContent = n ? `🔔 الجديد (${n})` : "🔔 الجديد";
-  }
-  function openNews() {
-    let box = document.getElementById("newsModal");
-    if (!box) {
-      box = document.createElement("div");
-      box.id = "newsModal";
-      box.className = "modal-backdrop";
-      document.body.appendChild(box);
-    }
-    const seen = Number(get("cloudSeen") || 0);
-    let day = "";
-    const rows = (appState.activity || []).map((x, i) => {
-      const d = new Date(x.at), label = d.toDateString() === new Date().toDateString() ? "النهارده" : d.toLocaleDateString("en-GB");
-      const head = label === day ? "" : `<div style="font-weight:900;margin:10px 0 4px;">${(day = label)}</div>`;
-      const fresh = x.by !== email && x.at > seen;
-      return `${head}<div data-news="${i}" style="cursor:pointer;border:1.5px solid var(--border);border-radius:10px;padding:7px 10px;margin-bottom:6px;${fresh ? "background:#fef9c3;color:#111;" : ""}">${escapeHtml(x.text)}<div style="font-size:.72rem;opacity:.7;"><bdi>${escapeHtml(x.by.split("@")[0])}</bdi> • ${d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}</div></div>`;
-    }).join("");
-    box.innerHTML = `<div class="modal"><div class="modal-header"><h2>🔔 الجديد</h2><button class="close-btn" onclick="closeModal('newsModal')">✕</button></div>${rows || "<p>لسه مفيش حركات جديدة.</p>"}</div>`;
-    openModal("newsModal");
-    box.querySelectorAll("[data-news]").forEach((el) => (el.onclick = () => openOperation(appState.activity[el.dataset.news])));
-    set("cloudSeen", Date.now());
-    badge();
-  }
-
-  // أي عملية جديدة تتسجل باسم اللي عملها
-  function stampBy() {
-    if (!synced) return;
-    const old = JSON.parse(synced), me = window.cloudName;
-    const fresh = (now, before) => { const ids = new Set((before || []).map((x) => x.id)); return (now || []).filter((x) => !ids.has(x.id) && !x.by); };
-    const oldCust = new Map(old.customers.map((c) => [c.id, c]));
-    appState.customers.forEach((c) => fresh(c.transactions, (oldCust.get(c.id) || {}).transactions).forEach((t) => (t.by = me)));
-    fresh(appState.vouchers, old.vouchers).concat(fresh(appState.cashMoves, old.cashMoves)).forEach((x) => (x.by = me));
-    const oldPur = new Map((old.purchaseInvoices || []).map((x) => [x.id, x]));
-    (appState.purchaseInvoices || []).forEach((x) => (x.payLog || []).slice(((oldPur.get(x.id) || {}).payLog || []).length).forEach((l) => (l.by = l.by || me)));
-  }
-
   async function upload() {
-    stampBy();
     const text = JSON.stringify(appState);
     if (text === synced) return;
     if (role === "viewer") {
@@ -8820,14 +8360,8 @@ document.addEventListener("keydown", (e) => {
     }
     set("cloudPending", "1");
     status("⏳ بيترفع...");
-    const next_ = { ...appState };
-    if (synced) {
-      const fresh = changes(JSON.parse(synced), appState).map((t) => ({ at: Date.now(), by: email, ...(typeof t === "string" ? { text: t } : t) }));
-      next_.activity = fresh.concat(appState.activity || []).slice(0, 200);
-    }
-    const body = JSON.stringify(next_);
     const size = 200000, parts = [];
-    for (let i = 0; i < body.length; i += size) parts.push(body.slice(i, i + size));
+    for (let i = 0; i < text.length; i += size) parts.push(text.slice(i, i + size));
     try {
       const next = await db.runTransaction(async (tx) => {
         const meta = (await tx.get(metaRef)).data();
@@ -8837,9 +8371,7 @@ document.addEventListener("keydown", (e) => {
         return rev + 1;
       });
       rev = next;
-      if (next_.activity) appState.activity = next_.activity;
-      synced = body;
-      badge();
+      synced = text;
       set("cloudRev", rev);
       set("cloudPending", "");
       status("☁️ متزامن ✓");
@@ -8891,9 +8423,6 @@ document.addEventListener("keydown", (e) => {
     document.getElementById("cloudGate").style.display = "none";
     document.getElementById("cloudBar").style.display = "flex";
     document.getElementById("cloudPartners").style.display = role === "owner" ? "" : "none";
-    document.getElementById("cloudNews").onclick = openNews;
-    badge();
-    if (unseen()) openNews();
     stop = metaRef.onSnapshot((snap) => {
       const meta = snap.data();
       if (!meta || snap.metadata.hasPendingWrites) return;
@@ -8942,7 +8471,6 @@ document.addEventListener("keydown", (e) => {
     ready = false;
     if (!user) return gateMsg("سجل دخولك عشان تشوف الحسابات", true);
     email = user.email.toLowerCase();
-    window.cloudName = email.split("@")[0];
     gateMsg("جاري تحميل البيانات...");
     try {
       if (email === OWNER) role = "owner";
@@ -8960,383 +8488,26 @@ document.addEventListener("keydown", (e) => {
   });
 })();
 </script>
+<div id="calcOverlay" style="display:none;position:fixed;inset:0;z-index:2147483000;background:#fff;flex-direction:column;padding-top:env(safe-area-inset-top,0px);">
+  <button type="button" onclick="history.back()" style="border:0;background:#0f766e;color:#fff;font:inherit;font-weight:900;padding:12px;">➡️ رجوع للفواتير</button>
+  <iframe id="calcFrame" title="حاسبة الرخام" allow="web-share; clipboard-write" style="flex:1;width:100%;border:0;"></iframe>
+</div>
+<script type="text/plain" id="calcSource">PCFET0NUWVBFIGh0bWw+CjxodG1sIGxhbmc9ImFyIiBkaXI9InJ0bCI+CjxoZWFkPgogIDxtZXRhIGNoYXJzZXQ9IlVURi04IiAvPgogIDxtZXRhIG5hbWU9InZpZXdwb3J0IiBjb250ZW50PSJ3aWR0aD1kZXZpY2Utd2lkdGgsIGluaXRpYWwtc2NhbGU9MS4wLCBtYXhpbXVtLXNjYWxlPTIuMCIgLz4KICAgIDxsaW5rIHJlbD0icHJlY29ubmVjdCIgaHJlZj0iaHR0cHM6Ly9mb250cy5nb29nbGVhcGlzLmNvbSI+CiAgPGxpbmsgcmVsPSJwcmVjb25uZWN0IiBocmVmPSJodHRwczovL2ZvbnRzLmdzdGF0aWMuY29tIiBjcm9zc29yaWdpbj4KICA8bGluayBocmVmPSJodHRwczovL2ZvbnRzLmdvb2dsZWFwaXMuY29tL2NzczI/ZmFtaWx5PUNhaXJvOndnaHRANjAwOzcwMDs4MDA7OTAwJmRpc3BsYXk9c3dhcCIgcmVsPSJzdHlsZXNoZWV0Ij4KICA8dGl0bGU+2YXYudix2LYg2KPZiNmE2KfYryDYt9mHINmE2YTYsdiu2KfZhSDZiNin2YTYrNix2KfZhtmK2Ko8L3RpdGxlPgogIDxzdHlsZT4KICAgIDpyb290IHsKICAgICAgLS1zY2FsZTogMTsKICAgICAgLS1wYXBlcjogI2ZmZmZmZjsKICAgICAgLS1kZXNrOiAjZTllZGYyOwogICAgICAtLWluazogIzBmMTcyYTsKICAgICAgLS1tdXRlZDogIzQ3NTU2OTsKICAgICAgLS1saW5lOiAjY2JkNWUxOwogICAgICAtLWxpbmUtc3Ryb25nOiAjMWUyOTNiOwogICAgICAtLWFjY2VudDogIzFlM2E1ZjsgICAgICAvKiDZg9it2YTZiiDZhdi52YXYp9ix2Yog2LHYp9mC2Y0gKi8KICAgICAgLS1hY2NlbnQtc29mdDogI2YxZjVmOTsKICAgICAgLS1lbWVyYWxkLWJnOiAjZjBmZGY0OwogICAgICAtLWVtZXJhbGQtYmQ6ICMxNTgwM2Q7CiAgICAgIC0tZW1lcmFsZC10eDogIzE0NTMyZDsKICAgICAgLS1uYXZ5LWJnOiAjZWZmNmZmOwogICAgICAtLW5hdnktYmQ6ICMxZDRlZDg7CiAgICAgIC0tbmF2eS10eDogIzFlM2E4YTsKICAgICAgLS1hbWJlci1iZzogI2ZmZmJlYjsKICAgICAgLS1hbWJlci1iZDogI2I0NTMwOTsKICAgICAgLS1hbWJlci10eDogIzc4MzUwZjsKICAgICAgLS10ZWFsLWJnOiAjZjBmZGZhOwogICAgICAtLXRlYWwtYmQ6ICMwZjc2NmU7CiAgICAgIC0tdGVhbC10eDogIzEzNGU0YTsKICAgIH0KCiAgICAqIHsgYm94LXNpemluZzogYm9yZGVyLWJveDsgLXdlYmtpdC10YXAtaGlnaGxpZ2h0LWNvbG9yOiB0cmFuc3BhcmVudDsgfQoKICAgIGh0bWwsIGJvZHkgewogICAgICBtYXJnaW46IDA7CiAgICAgIHBhZGRpbmc6IDA7CiAgICAgIHdpZHRoOiAxMDAlOwogICAgICBtaW4taGVpZ2h0OiAxMDBkdmg7CiAgICAgIGJhY2tncm91bmQ6IHZhcigtLWRlc2spOwogICAgICBjb2xvcjogdmFyKC0taW5rKTsKICAgICAgZm9udC1mYW1pbHk6ICJDYWlybyIsICJTZWdvZSBVSSIsIFRhaG9tYSwgQXJpYWwsIHNhbnMtc2VyaWY7CiAgICAgIGZvbnQtc2l6ZTogY2FsYygxNnB4ICogdmFyKC0tc2NhbGUpKTsKICAgICAgbGluZS1oZWlnaHQ6IDEuNTsKICAgICAgb3ZlcmZsb3cteDogaGlkZGVuOwogICAgfQoKICAgIGJvZHkgewogICAgICBwYWRkaW5nOiAxNnB4IDEwcHggODRweCAxMHB4OwogICAgfQoKICAgIC8qINmI2LHZgtipIFBERiAvIEE0INmF2KrZhdin2LPZg9ipICovCiAgICAuYXBwLWhlYWRlciwKICAgIC5jb250YWluZXIgewogICAgICB3aWR0aDogMTAwJTsKICAgICAgbWF4LXdpZHRoOiA4MjBweDsKICAgICAgbWFyZ2luOiAwIGF1dG87CiAgICAgIGJhY2tncm91bmQ6IHZhcigtLXBhcGVyKTsKICAgICAgYm9yZGVyLWxlZnQ6IDFweCBzb2xpZCB2YXIoLS1saW5lKTsKICAgICAgYm9yZGVyLXJpZ2h0OiAxcHggc29saWQgdmFyKC0tbGluZSk7CiAgICB9CgogICAgLmFwcC1oZWFkZXIgewogICAgICBwb3NpdGlvbjogc3RpY2t5OwogICAgICB0b3A6IDA7CiAgICAgIHotaW5kZXg6IDEwMDsKICAgICAgYm9yZGVyLXRvcDogNHB4IHNvbGlkIHZhcigtLWFjY2VudCk7CiAgICAgIGJvcmRlci1ib3R0b206IDEuNXB4IHNvbGlkIHZhcigtLWxpbmUtc3Ryb25nKTsKICAgICAgYm9yZGVyLXJhZGl1czogMTBweCAxMHB4IDAgMDsKICAgICAgcGFkZGluZzogMTRweCAyMHB4OwogICAgICBkaXNwbGF5OiBmbGV4OwogICAgICBhbGlnbi1pdGVtczogY2VudGVyOwogICAgICBqdXN0aWZ5LWNvbnRlbnQ6IHNwYWNlLWJldHdlZW47CiAgICAgIGdhcDogMTJweDsKICAgICAgYm94LXNoYWRvdzogMCA2cHggMjBweCByZ2JhKDE1LCAyMywgNDIsIDAuMDgpOwogICAgfQoKICAgIC5icmFuZC1hcmVhIHsgZGlzcGxheTogZmxleDsgYWxpZ24taXRlbXM6IGNlbnRlcjsgZ2FwOiAxMnB4OyBjdXJzb3I6IHBvaW50ZXI7IH0KICAgIC5icmFuZC1pY29uIHsKICAgICAgd2lkdGg6IDQ2cHg7IGhlaWdodDogNDZweDsgYm9yZGVyLXJhZGl1czogMTBweDsKICAgICAgYmFja2dyb3VuZDogdmFyKC0tYWNjZW50KTsgY29sb3I6ICNmZmY7CiAgICAgIGRpc3BsYXk6IGZsZXg7IGFsaWduLWl0ZW1zOiBjZW50ZXI7IGp1c3RpZnktY29udGVudDogY2VudGVyOwogICAgICBmb250LXNpemU6IDIycHg7IGZsZXgtc2hyaW5rOiAwOwogICAgICBib3gtc2hhZG93OiBpbnNldCAwIDAgMCAxcHggcmdiYSgyNTUsMjU1LDI1NSwwLjE4KTsKICAgIH0KICAgIC5icmFuZC10aXRsZSB7IG1hcmdpbjogMDsgZm9udC1zaXplOiBjYWxjKDE5cHggKiB2YXIoLS1zY2FsZSkpOyBmb250LXdlaWdodDogOTAwOyBjb2xvcjogdmFyKC0taW5rKTsgfQogICAgLmJyYW5kLXN1YiB7IG1hcmdpbjogMXB4IDAgMCAwOyBmb250LXNpemU6IGNhbGMoMTNweCAqIHZhcigtLXNjYWxlKSk7IGZvbnQtd2VpZ2h0OiA3MDA7IGNvbG9yOiB2YXIoLS1tdXRlZCk7IH0KCiAgICAuaGVhZGVyLWFjdGlvbnMgeyBkaXNwbGF5OiBmbGV4OyBhbGlnbi1pdGVtczogY2VudGVyOyBnYXA6IDZweDsgfQogICAgLnpvb20tYnRuIHsKICAgICAgaGVpZ2h0OiAzOHB4OyBwYWRkaW5nOiAwIDEycHg7IGJvcmRlci1yYWRpdXM6IDhweDsKICAgICAgYm9yZGVyOiAxLjVweCBzb2xpZCB2YXIoLS1saW5lLXN0cm9uZyk7IGJhY2tncm91bmQ6IHZhcigtLWFjY2VudC1zb2Z0KTsKICAgICAgY29sb3I6IHZhcigtLWluayk7IGZvbnQtd2VpZ2h0OiA5MDA7IGZvbnQtc2l6ZTogMTRweDsgY3Vyc29yOiBwb2ludGVyOwogICAgfQogICAgLnpvb20tYnRuOmFjdGl2ZSB7IGJhY2tncm91bmQ6ICNlMmU4ZjA7IH0KCiAgICAuY29udGFpbmVyIHsKICAgICAgYm9yZGVyLWJvdHRvbTogMS41cHggc29saWQgdmFyKC0tbGluZS1zdHJvbmcpOwogICAgICBib3JkZXItcmFkaXVzOiAwIDAgMTBweCAxMHB4OwogICAgICBwYWRkaW5nOiAxOHB4IDIwcHggMjZweCAyMHB4OwogICAgICBib3gtc2hhZG93OiAwIDE0cHggMzRweCByZ2JhKDE1LCAyMywgNDIsIDAuMSk7CiAgICB9CgogICAgLyog2LTYsdmK2Lcg2KfZhNmF2YTYrti1INmD2KzYr9mI2YQg2KrZgtix2YrYsSDYsdiz2YXZiiAqLwogICAgLnN1bW1hcnktc3RyaXAgewogICAgICBib3JkZXI6IDEuNXB4IHNvbGlkIHZhcigtLWxpbmUtc3Ryb25nKTsKICAgICAgYm9yZGVyLXJhZGl1czogOHB4OwogICAgICBvdmVyZmxvdzogaGlkZGVuOwogICAgICBiYWNrZ3JvdW5kOiAjZmZmOwogICAgICBtYXJnaW4tYm90dG9tOiAxOHB4OwogICAgfQoKICAgIC5zdW1tYXJ5LXRpdGxlIHsKICAgICAgbWFyZ2luOiAwOwogICAgICBwYWRkaW5nOiAxMHB4IDE0cHg7CiAgICAgIGJhY2tncm91bmQ6IGxpbmVhci1ncmFkaWVudCg5MGRlZywgIzBmMTcyYSAwJSwgIzFlM2E1ZiAxMDAlKTsKICAgICAgY29sb3I6ICNmZmY7CiAgICAgIGZvbnQtc2l6ZTogY2FsYygxNC41cHggKiB2YXIoLS1zY2FsZSkpOwogICAgICBmb250LXdlaWdodDogOTAwOwogICAgICBkaXNwbGF5OiBmbGV4OwogICAgICBhbGlnbi1pdGVtczogY2VudGVyOwogICAgICBqdXN0aWZ5LWNvbnRlbnQ6IHNwYWNlLWJldHdlZW47CiAgICAgIGdhcDogOHB4OwogICAgfQoKICAgIC50cmlwbGUtcm93LCAucGFpci1yb3cgewogICAgICBkaXNwbGF5OiBmbGV4OwogICAgICBmbGV4LWRpcmVjdGlvbjogY29sdW1uOwogICAgICBnYXA6IDA7CiAgICAgIGJvcmRlci1ib3R0b206IDFweCBzb2xpZCB2YXIoLS1saW5lKTsKICAgIH0KICAgIC5zdW1tYXJ5LXN0cmlwID4gZGl2Omxhc3QtY2hpbGQgeyBib3JkZXItYm90dG9tOiBub25lOyB9CgogICAgLnN1bS1ib3ggewogICAgICBkaXNwbGF5OiBmbGV4OwogICAgICBmbGV4LWRpcmVjdGlvbjogcm93OwogICAgICBhbGlnbi1pdGVtczogY2VudGVyOwogICAgICBqdXN0aWZ5LWNvbnRlbnQ6IHNwYWNlLWJldHdlZW47CiAgICAgIGdhcDogMTBweDsKICAgICAgcGFkZGluZzogOXB4IDE0cHg7CiAgICAgIG1pbi1oZWlnaHQ6IDUwcHg7CiAgICAgIGJhY2tncm91bmQ6ICNmZmY7CiAgICAgIGJvcmRlci1ib3R0b206IDFweCBzb2xpZCAjZTJlOGYwOwogICAgICBjdXJzb3I6IHBvaW50ZXI7CiAgICAgIHRyYW5zaXRpb246IGJhY2tncm91bmQgMC4xMnMgZWFzZTsKICAgIH0KICAgIC50cmlwbGUtcm93IC5zdW0tYm94Omxhc3QtY2hpbGQsCiAgICAucGFpci1yb3cgLnN1bS1ib3g6bGFzdC1jaGlsZCB7IGJvcmRlci1ib3R0b206IG5vbmU7IH0KICAgIC5zdW0tYm94OmhvdmVyIHsgYmFja2dyb3VuZDogI2Y4ZmFmYzsgfQoKICAgIC5zdW0taW5mbyB7CiAgICAgIGRpc3BsYXk6IGZsZXg7CiAgICAgIGFsaWduLWl0ZW1zOiBjZW50ZXI7CiAgICAgIGdhcDogOHB4OwogICAgICBmbGV4OiAxOwogICAgICBtaW4td2lkdGg6IDA7CiAgICB9CiAgICAuc3VtLWxibCB7CiAgICAgIGZvbnQtc2l6ZTogY2FsYygxNXB4ICogdmFyKC0tc2NhbGUpKTsKICAgICAgZm9udC13ZWlnaHQ6IDgwMDsKICAgICAgY29sb3I6IHZhcigtLWluayk7CiAgICAgIHdoaXRlLXNwYWNlOiBub3dyYXA7CiAgICB9CiAgICAuc3VtLXRhZyB7CiAgICAgIGZvbnQtc2l6ZTogY2FsYygxMS41cHggKiB2YXIoLS1zY2FsZSkpOwogICAgICBmb250LXdlaWdodDogODAwOwogICAgICBwYWRkaW5nOiAycHggOHB4OwogICAgICBib3JkZXItcmFkaXVzOiA5OTlweDsKICAgICAgYmFja2dyb3VuZDogI2UyZThmMDsKICAgICAgY29sb3I6ICMwZjE3MmE7CiAgICAgIGRpcmVjdGlvbjogbHRyOwogICAgICB3aGl0ZS1zcGFjZTogbm93cmFwOwogICAgfQogICAgLnN1bS1udW0gewogICAgICBtaW4td2lkdGg6IDExMnB4OwogICAgICBwYWRkaW5nOiA0cHggMTBweDsKICAgICAgYm9yZGVyLXJhZGl1czogNnB4OwogICAgICBib3JkZXI6IDEuNXB4IHNvbGlkIHZhcigtLWxpbmUpOwogICAgICBiYWNrZ3JvdW5kOiAjZjhmYWZjOwogICAgICBjb2xvcjogdmFyKC0taW5rKTsKICAgICAgZm9udC1zaXplOiBjYWxjKDE3LjVweCAqIHZhcigtLXNjYWxlKSk7CiAgICAgIGZvbnQtd2VpZ2h0OiA5MDA7CiAgICAgIHRleHQtYWxpZ246IGNlbnRlcjsKICAgICAgZGlyZWN0aW9uOiBsdHI7CiAgICAgIGZvbnQtdmFyaWFudC1udW1lcmljOiB0YWJ1bGFyLW51bXM7CiAgICB9CgogICAgLyog2KrZhdmK2YrYsiDZh9in2K/YpiDZhNmE2KjZhtmI2K8g2YHZiiDYrNiv2YjZhCDYp9mE2KrZgtix2YrYsSAqLwogICAgLnN1bS1ib3guZmFtLWdyZWVuLWNvc3QsCiAgICAuc3VtLWJveC5mYW0tZ3JlZW4tMTAsCiAgICAuc3VtLWJveC5mYW0tZ3JlZW4tMTUgeyBiYWNrZ3JvdW5kOiB2YXIoLS1lbWVyYWxkLWJnKTsgfQogICAgLnN1bS1ib3guZmFtLWdyZWVuLWNvc3QgLnN1bS10YWcsCiAgICAuc3VtLWJveC5mYW0tZ3JlZW4tMTAgLnN1bS10YWcsCiAgICAuc3VtLWJveC5mYW0tZ3JlZW4tMTUgLnN1bS10YWcgeyBiYWNrZ3JvdW5kOiAjZGNmY2U3OyBjb2xvcjogdmFyKC0tZW1lcmFsZC10eCk7IGJvcmRlcjogMXB4IHNvbGlkICM4NmVmYWM7IH0KICAgIC5zdW0tYm94LmZhbS1ncmVlbi1jb3N0IC5zdW0tbnVtLAogICAgLnN1bS1ib3guZmFtLWdyZWVuLTEwIC5zdW0tbnVtLAogICAgLnN1bS1ib3guZmFtLWdyZWVuLTE1IC5zdW0tbnVtIHsgYmFja2dyb3VuZDogI2ZmZjsgYm9yZGVyLWNvbG9yOiB2YXIoLS1lbWVyYWxkLWJkKTsgY29sb3I6IHZhcigtLWVtZXJhbGQtdHgpOyB9CgogICAgLnN1bS1ib3guZmFtLW5hdnktY29zdCwKICAgIC5zdW0tYm94LmZhbS1uYXZ5LTEwLAogICAgLnN1bS1ib3guZmFtLW5hdnktMTUgeyBiYWNrZ3JvdW5kOiB2YXIoLS1uYXZ5LWJnKTsgfQogICAgLnN1bS1ib3guZmFtLW5hdnktY29zdCAuc3VtLXRhZywKICAgIC5zdW0tYm94LmZhbS1uYXZ5LTEwIC5zdW0tdGFnLAogICAgLnN1bS1ib3guZmFtLW5hdnktMTUgLnN1bS10YWcgeyBiYWNrZ3JvdW5kOiAjZGJlYWZlOyBjb2xvcjogdmFyKC0tbmF2eS10eCk7IGJvcmRlcjogMXB4IHNvbGlkICM5M2M1ZmQ7IH0KICAgIC5zdW0tYm94LmZhbS1uYXZ5LWNvc3QgLnN1bS1udW0sCiAgICAuc3VtLWJveC5mYW0tbmF2eS0xMCAuc3VtLW51bSwKICAgIC5zdW0tYm94LmZhbS1uYXZ5LTE1IC5zdW0tbnVtIHsgYmFja2dyb3VuZDogI2ZmZjsgYm9yZGVyLWNvbG9yOiB2YXIoLS1uYXZ5LWJkKTsgY29sb3I6IHZhcigtLW5hdnktdHgpOyB9CgogICAgLnN1bS1ib3guc2xhYi1hbWJlciB7IGJhY2tncm91bmQ6IHZhcigtLWFtYmVyLWJnKTsgfQogICAgLnN1bS1ib3guc2xhYi1hbWJlciAuc3VtLXRhZyB7IGJhY2tncm91bmQ6ICNmZWYzYzc7IGNvbG9yOiB2YXIoLS1hbWJlci10eCk7IGJvcmRlcjogMXB4IHNvbGlkICNmY2QzNGQ7IH0KICAgIC5zdW0tYm94LnNsYWItYW1iZXIgLnN1bS1udW0geyBiYWNrZ3JvdW5kOiAjZmZmOyBib3JkZXItY29sb3I6IHZhcigtLWFtYmVyLWJkKTsgY29sb3I6IHZhcigtLWFtYmVyLXR4KTsgfQoKICAgIC5zdW0tYm94LnNsYWItdGVhbCB7IGJhY2tncm91bmQ6IHZhcigtLXRlYWwtYmcpOyB9CiAgICAuc3VtLWJveC5zbGFiLXRlYWwgLnN1bS10YWcgeyBiYWNrZ3JvdW5kOiAjY2NmYmYxOyBjb2xvcjogdmFyKC0tdGVhbC10eCk7IGJvcmRlcjogMXB4IHNvbGlkICM1ZWVhZDQ7IH0KICAgIC5zdW0tYm94LnNsYWItdGVhbCAuc3VtLW51bSB7IGJhY2tncm91bmQ6ICNmZmY7IGJvcmRlci1jb2xvcjogdmFyKC0tdGVhbC1iZCk7IGNvbG9yOiB2YXIoLS10ZWFsLXR4KTsgfQoKICAgIC8qINmC2KfYptmF2Kkg2KfZhNij2YLYs9in2YUgKi8KICAgIC5tZW51LWxpc3QgeyBkaXNwbGF5OiBmbGV4OyBmbGV4LWRpcmVjdGlvbjogY29sdW1uOyBnYXA6IDEwcHg7IH0KICAgIC5tZW51LWNhcmQgewogICAgICBkaXNwbGF5OiBmbGV4OyBhbGlnbi1pdGVtczogY2VudGVyOyBqdXN0aWZ5LWNvbnRlbnQ6IHNwYWNlLWJldHdlZW47IGdhcDogMTJweDsKICAgICAgcGFkZGluZzogMTNweCAxNnB4OwogICAgICBib3JkZXItcmFkaXVzOiA4cHg7CiAgICAgIGJvcmRlcjogMXB4IHNvbGlkIHZhcigtLWxpbmUpOwogICAgICBib3JkZXItcmlnaHQ6IDRweCBzb2xpZCB2YXIoLS1hY2NlbnQpOwogICAgICBiYWNrZ3JvdW5kOiAjZmZmOwogICAgICBjdXJzb3I6IHBvaW50ZXI7CiAgICAgIHRyYW5zaXRpb246IHRyYW5zZm9ybSAwLjEycyBlYXNlLCBib3JkZXItY29sb3IgMC4xMnMgZWFzZSwgYmFja2dyb3VuZCAwLjEycyBlYXNlOwogICAgfQogICAgLm1lbnUtY2FyZDpob3ZlciB7IGJhY2tncm91bmQ6ICNmOGZhZmM7IGJvcmRlci1jb2xvcjogIzk0YTNiODsgYm9yZGVyLXJpZ2h0LWNvbG9yOiB2YXIoLS1hY2NlbnQpOyB9CiAgICAubWVudS1jYXJkOmFjdGl2ZSB7IHRyYW5zZm9ybTogc2NhbGUoMC45OSk7IH0KICAgIC5tZW51LWNhcmQuZmVhdHVyZWQgeyBiYWNrZ3JvdW5kOiAjZjhmYWZjOyBib3JkZXItY29sb3I6ICM5NGEzYjg7IGJvcmRlci1yaWdodC13aWR0aDogNXB4OyB9CiAgICAubWMtbGVmdCB7IGRpc3BsYXk6IGZsZXg7IGFsaWduLWl0ZW1zOiBjZW50ZXI7IGdhcDogMTJweDsgfQogICAgLm1jLWljb24gewogICAgICB3aWR0aDogNDRweDsgaGVpZ2h0OiA0NHB4OyBib3JkZXItcmFkaXVzOiA4cHg7CiAgICAgIGJhY2tncm91bmQ6IHZhcigtLWFjY2VudC1zb2Z0KTsgYm9yZGVyOiAxcHggc29saWQgdmFyKC0tbGluZSk7CiAgICAgIGRpc3BsYXk6IGZsZXg7IGFsaWduLWl0ZW1zOiBjZW50ZXI7IGp1c3RpZnktY29udGVudDogY2VudGVyOyBmb250LXNpemU6IDIycHg7IGZsZXgtc2hyaW5rOiAwOwogICAgfQogICAgLm1jLXRpdGxlIHsgbWFyZ2luOiAwIDAgMnB4IDA7IGZvbnQtc2l6ZTogY2FsYygxNi41cHggKiB2YXIoLS1zY2FsZSkpOyBmb250LXdlaWdodDogOTAwOyBjb2xvcjogdmFyKC0taW5rKTsgfQogICAgLm1jLWRlc2MgeyBtYXJnaW46IDA7IGZvbnQtc2l6ZTogY2FsYygxMy41cHggKiB2YXIoLS1zY2FsZSkpOyBmb250LXdlaWdodDogNjAwOyBjb2xvcjogdmFyKC0tbXV0ZWQpOyB9CiAgICAubWMtYXJyb3cgewogICAgICB3aWR0aDogMzRweDsgaGVpZ2h0OiAzNHB4OyBib3JkZXItcmFkaXVzOiA4cHg7CiAgICAgIGJhY2tncm91bmQ6IHZhcigtLWFjY2VudC1zb2Z0KTsgY29sb3I6IHZhcigtLWluayk7IGJvcmRlcjogMXB4IHNvbGlkIHZhcigtLWxpbmUpOwogICAgICBkaXNwbGF5OiBmbGV4OyBhbGlnbi1pdGVtczogY2VudGVyOyBqdXN0aWZ5LWNvbnRlbnQ6IGNlbnRlcjsgZm9udC13ZWlnaHQ6IDkwMDsgZm9udC1zaXplOiAxOHB4OyBmbGV4LXNocmluazogMDsKICAgIH0KCiAgICAvKiDYp9mE2LTYp9i02KfYqiDYp9mE2K/Yp9iu2YTZitipICovCiAgICAuc2NyZWVuIHsgZGlzcGxheTogbm9uZTsgfQogICAgLnNjcmVlbi5hY3RpdmUgeyBkaXNwbGF5OiBibG9jazsgfQogICAgLnNjcmVlbi10b3AgewogICAgICBkaXNwbGF5OiBmbGV4OyBhbGlnbi1pdGVtczogY2VudGVyOyBqdXN0aWZ5LWNvbnRlbnQ6IHNwYWNlLWJldHdlZW47IGdhcDogMTBweDsKICAgICAgcGFkZGluZzogMTBweCAxNHB4OyBtYXJnaW4tYm90dG9tOiAxNHB4OwogICAgICBib3JkZXItcmFkaXVzOiA4cHg7IGJvcmRlcjogMS41cHggc29saWQgdmFyKC0tbGluZS1zdHJvbmcpOyBiYWNrZ3JvdW5kOiAjZjhmYWZjOwogICAgfQogICAgLmJhY2stYnRuIHsKICAgICAgcGFkZGluZzogN3B4IDE0cHg7IGJvcmRlci1yYWRpdXM6IDdweDsgYm9yZGVyOiAxLjVweCBzb2xpZCB2YXIoLS1saW5lLXN0cm9uZyk7CiAgICAgIGJhY2tncm91bmQ6ICNmZmY7IGNvbG9yOiB2YXIoLS1pbmspOyBmb250LXdlaWdodDogOTAwOyBmb250LXNpemU6IDE0cHg7IGN1cnNvcjogcG9pbnRlcjsKICAgIH0KICAgIC5zY3JlZW4taGVhZGluZyB7IGZvbnQtd2VpZ2h0OiA5MDA7IGZvbnQtc2l6ZTogY2FsYygxN3B4ICogdmFyKC0tc2NhbGUpKTsgfQoKICAgIC5wYW5lbCB7CiAgICAgIGJvcmRlcjogMS41cHggc29saWQgdmFyKC0tbGluZSk7IGJvcmRlci1yYWRpdXM6IDhweDsgb3ZlcmZsb3c6IGhpZGRlbjsKICAgICAgYmFja2dyb3VuZDogI2ZmZjsgbWFyZ2luLWJvdHRvbTogMTZweDsKICAgIH0KICAgIC5wYW5lbC1oZWFkIHsKICAgICAgcGFkZGluZzogMTFweCAxNnB4OyBiYWNrZ3JvdW5kOiAjZjFmNWY5OyBib3JkZXItYm90dG9tOiAxLjVweCBzb2xpZCB2YXIoLS1saW5lKTsKICAgICAgZm9udC13ZWlnaHQ6IDkwMDsgZm9udC1zaXplOiBjYWxjKDE2cHggKiB2YXIoLS1zY2FsZSkpOwogICAgICBkaXNwbGF5OiBmbGV4OyBhbGlnbi1pdGVtczogY2VudGVyOyBqdXN0aWZ5LWNvbnRlbnQ6IHNwYWNlLWJldHdlZW47CiAgICB9CiAgICAucGFuZWwtYm9keSB7IHBhZGRpbmc6IDE0cHg7IH0KICAgIC5ncm91cC1sYWJlbCB7CiAgICAgIG1hcmdpbjogMTRweCAwIDhweCAwOyBwYWRkaW5nOiA3cHggMTJweDsKICAgICAgYmFja2dyb3VuZDogI2Y4ZmFmYzsgYm9yZGVyLXJpZ2h0OiA0cHggc29saWQgdmFyKC0tYWNjZW50KTsKICAgICAgZm9udC13ZWlnaHQ6IDkwMDsgZm9udC1zaXplOiBjYWxjKDE1cHggKiB2YXIoLS1zY2FsZSkpOyBib3JkZXItcmFkaXVzOiA0cHg7CiAgICB9CiAgICAuZ3JvdXAtbGFiZWw6Zmlyc3QtY2hpbGQgeyBtYXJnaW4tdG9wOiAwOyB9CgogICAgLmZpZWxkLXJvdywgLmhpZ2hsaWdodC1jYXJkIHsKICAgICAgZGlzcGxheTogZmxleDsgYWxpZ24taXRlbXM6IGNlbnRlcjsganVzdGlmeS1jb250ZW50OiBzcGFjZS1iZXR3ZWVuOyBnYXA6IDEycHg7CiAgICAgIHBhZGRpbmc6IDEwcHggMTJweDsgYm9yZGVyLXJhZGl1czogN3B4OyBib3JkZXI6IDFweCBzb2xpZCB2YXIoLS1saW5lKTsKICAgICAgYmFja2dyb3VuZDogI2ZmZjsgbWFyZ2luLWJvdHRvbTogOHB4OwogICAgfQogICAgLmZpZWxkLXJvdzpmb2N1cy13aXRoaW4geyBib3JkZXItY29sb3I6IHZhcigtLWFjY2VudCk7IGJhY2tncm91bmQ6ICNmOGZhZmM7IH0KICAgIC5maWVsZC1yb3cgbGFiZWwsIC5oaWdobGlnaHQtY2FyZCBsYWJlbCB7IGZvbnQtd2VpZ2h0OiA4MDA7IGZvbnQtc2l6ZTogY2FsYygxNS41cHggKiB2YXIoLS1zY2FsZSkpOyBmbGV4OiAxOyB9CgogICAgLmlucCwgLnJlcyB7CiAgICAgIG1pbi13aWR0aDogMTI0cHg7IGhlaWdodDogNDJweDsgcGFkZGluZzogNHB4IDEwcHg7IGJvcmRlci1yYWRpdXM6IDdweDsKICAgICAgZm9udC13ZWlnaHQ6IDkwMDsgZm9udC1zaXplOiBjYWxjKDE3LjVweCAqIHZhcigtLXNjYWxlKSk7IHRleHQtYWxpZ246IGNlbnRlcjsgZGlyZWN0aW9uOiBsdHI7CiAgICB9CiAgICAuaW5wIHsgd2lkdGg6IDEyNHB4OyBib3JkZXI6IDEuNXB4IHNvbGlkIHZhcigtLWFjY2VudCk7IGJhY2tncm91bmQ6ICNmOGZhZmM7IGNvbG9yOiB2YXIoLS1pbmspOyB9CiAgICAucmVzIHsgYm9yZGVyOiAxLjVweCBzb2xpZCAjNjQ3NDhiOyBiYWNrZ3JvdW5kOiAjZjFmNWY5OyBjb2xvcjogdmFyKC0taW5rKTsgZGlzcGxheTogaW5saW5lLWZsZXg7IGFsaWduLWl0ZW1zOiBjZW50ZXI7IGp1c3RpZnktY29udGVudDogY2VudGVyOyB9CiAgICAucmVzLm5lZ2F0aXZlIHsgYmFja2dyb3VuZDogI2ZlZjJmMjsgYm9yZGVyLWNvbG9yOiAjZGMyNjI2OyBjb2xvcjogIzk5MWIxYjsgfQoKICAgIC5oaWdobGlnaHQtY2FyZC5hbWJlciB7IGJhY2tncm91bmQ6IHZhcigtLWFtYmVyLWJnKTsgYm9yZGVyLWNvbG9yOiAjZjU5ZTBiOyB9CiAgICAuaGlnaGxpZ2h0LWNhcmQuZ3JlZW4geyBiYWNrZ3JvdW5kOiB2YXIoLS1lbWVyYWxkLWJnKTsgYm9yZGVyLWNvbG9yOiAjMjJjNTVlOyB9CiAgICAuaGlnaGxpZ2h0LWNhcmQuYmx1ZSB7IGJhY2tncm91bmQ6IHZhcigtLW5hdnktYmcpOyBib3JkZXItY29sb3I6ICMzYjgyZjY7IH0KCiAgICAucHJpY2UtaXRlbS1jYXJkIHsKICAgICAgYm9yZGVyOiAxLjVweCBzb2xpZCB2YXIoLS1saW5lKTsgYm9yZGVyLXJhZGl1czogOHB4OyBwYWRkaW5nOiAxMnB4IDE0cHg7IG1hcmdpbi1ib3R0b206IDEycHg7IGJhY2tncm91bmQ6ICNmZmY7CiAgICB9CiAgICAucHJpY2UtaXRlbS1jYXJkLmZlYXR1cmVkIHsgYm9yZGVyLWNvbG9yOiB2YXIoLS1hY2NlbnQpOyBiYWNrZ3JvdW5kOiAjZjhmYWZjOyB9CiAgICAucGljLXRpdGxlIHsgZm9udC13ZWlnaHQ6IDkwMDsgZm9udC1zaXplOiBjYWxjKDE2cHggKiB2YXIoLS1zY2FsZSkpOyBtYXJnaW4tYm90dG9tOiAxMHB4OyBwYWRkaW5nLWJvdHRvbTogNnB4OyBib3JkZXItYm90dG9tOiAxcHggc29saWQgdmFyKC0tbGluZSk7IH0KICAgIC5waWMtZ3JpZCB7IGRpc3BsYXk6IGdyaWQ7IGdyaWQtdGVtcGxhdGUtY29sdW1uczogMWZyIDFmcjsgZ2FwOiAxMHB4OyB9CiAgICAucGljLWNlbGwgeyBib3JkZXI6IDFweCBzb2xpZCB2YXIoLS1saW5lKTsgYm9yZGVyLXJhZGl1czogN3B4OyBwYWRkaW5nOiA5cHg7IHRleHQtYWxpZ246IGNlbnRlcjsgYmFja2dyb3VuZDogI2Y4ZmFmYzsgfQogICAgLnBpYy1jZWxsLnNlbGwgeyBiYWNrZ3JvdW5kOiB2YXIoLS1lbWVyYWxkLWJnKTsgYm9yZGVyLWNvbG9yOiAjODZlZmFjOyB9CiAgICAucGljLWNlbGwuZWRpdCB7IGJhY2tncm91bmQ6IHZhcigtLWFtYmVyLWJnKTsgYm9yZGVyLWNvbG9yOiAjZmNkMzRkOyB9CiAgICAucGljLWxibCB7IGRpc3BsYXk6IGJsb2NrOyBmb250LXNpemU6IGNhbGMoMTNweCAqIHZhcigtLXNjYWxlKSk7IGZvbnQtd2VpZ2h0OiA4MDA7IGNvbG9yOiB2YXIoLS1tdXRlZCk7IG1hcmdpbi1ib3R0b206IDRweDsgfQogICAgLnBpYy12YWwgeyBmb250LXNpemU6IGNhbGMoMTguNXB4ICogdmFyKC0tc2NhbGUpKTsgZm9udC13ZWlnaHQ6IDkwMDsgZGlyZWN0aW9uOiBsdHI7IGRpc3BsYXk6IGlubGluZS1ibG9jazsgfQoKICAgIC8qINi02LHZiti3INin2YTYqtmG2YLZhCDYp9mE2LPZgdmE2YogKi8KICAgIC5ib3R0b20tbmF2IHsKICAgICAgcG9zaXRpb246IGZpeGVkOyBib3R0b206IDA7IGxlZnQ6IDUwJTsgdHJhbnNmb3JtOiB0cmFuc2xhdGVYKC01MCUpOwogICAgICB3aWR0aDogMTAwJTsgbWF4LXdpZHRoOiA4MjBweDsgaGVpZ2h0OiA2MnB4OwogICAgICBiYWNrZ3JvdW5kOiByZ2JhKDI1NSwgMjU1LCAyNTUsIDAuOTYpOyBiYWNrZHJvcC1maWx0ZXI6IGJsdXIoOHB4KTsKICAgICAgYm9yZGVyLXRvcDogMnB4IHNvbGlkIHZhcigtLWxpbmUtc3Ryb25nKTsKICAgICAgYm9yZGVyLWxlZnQ6IDFweCBzb2xpZCB2YXIoLS1saW5lKTsgYm9yZGVyLXJpZ2h0OiAxcHggc29saWQgdmFyKC0tbGluZSk7CiAgICAgIGRpc3BsYXk6IGdyaWQ7IGdyaWQtdGVtcGxhdGUtY29sdW1uczogcmVwZWF0KDMsIDFmcik7IHBhZGRpbmc6IDVweCA2cHg7IHotaW5kZXg6IDEyMDsKICAgIH0KICAgIC5ibmF2LWJ0biB7CiAgICAgIGJvcmRlcjogbm9uZTsgYmFja2dyb3VuZDogdHJhbnNwYXJlbnQ7IGJvcmRlci1yYWRpdXM6IDhweDsKICAgICAgZGlzcGxheTogZmxleDsgZmxleC1kaXJlY3Rpb246IGNvbHVtbjsgYWxpZ24taXRlbXM6IGNlbnRlcjsganVzdGlmeS1jb250ZW50OiBjZW50ZXI7IGdhcDogMnB4OwogICAgICBmb250LXdlaWdodDogODAwOyBmb250LXNpemU6IGNhbGMoMTNweCAqIHZhcigtLXNjYWxlKSk7IGNvbG9yOiB2YXIoLS1tdXRlZCk7IGN1cnNvcjogcG9pbnRlcjsKICAgIH0KICAgIC5ibmF2LWJ0bi5hY3RpdmUgeyBiYWNrZ3JvdW5kOiB2YXIoLS1hY2NlbnQpOyBjb2xvcjogI2ZmZjsgfQogICAgLmJuYXYtYnRuIHNwYW4uaWNvIHsgZm9udC1zaXplOiAxOHB4OyB9CgogICAgLyog2YbYp9mB2LDYqSDYp9mE2KrYtdiv2YrYsSAqLwogICAgLmV4cG9ydC1iYWNrZHJvcCB7CiAgICAgIGRpc3BsYXk6IG5vbmU7IHBvc2l0aW9uOiBmaXhlZDsgaW5zZXQ6IDA7IGJhY2tncm91bmQ6IHJnYmEoMTUsIDIzLCA0MiwgMC42KTsKICAgICAgei1pbmRleDogMzAwOyBhbGlnbi1pdGVtczogZmxleC1lbmQ7IGp1c3RpZnktY29udGVudDogY2VudGVyOyBwYWRkaW5nOiAxMHB4OwogICAgfQogICAgLmV4cG9ydC1iYWNrZHJvcC5vcGVuIHsgZGlzcGxheTogZmxleDsgfQogICAgLmV4cG9ydC1zaGVldCB7CiAgICAgIHdpZHRoOiAxMDAlOyBtYXgtd2lkdGg6IDY0MHB4OyBiYWNrZ3JvdW5kOiAjZmZmOyBib3JkZXItcmFkaXVzOiAxNHB4OwogICAgICBib3JkZXI6IDJweCBzb2xpZCB2YXIoLS1saW5lLXN0cm9uZyk7IHBhZGRpbmc6IDE2cHg7IG1heC1oZWlnaHQ6IDkwdmg7IG92ZXJmbG93LXk6IGF1dG87CiAgICB9CiAgICAuZXhwb3J0LWhlYWQgeyBkaXNwbGF5OiBmbGV4OyBhbGlnbi1pdGVtczogY2VudGVyOyBqdXN0aWZ5LWNvbnRlbnQ6IHNwYWNlLWJldHdlZW47IGJvcmRlci1ib3R0b206IDEuNXB4IHNvbGlkIHZhcigtLWxpbmUpOyBwYWRkaW5nLWJvdHRvbTogMTBweDsgbWFyZ2luLWJvdHRvbTogMTJweDsgfQogICAgLmV4cG9ydC10aXRsZSB7IG1hcmdpbjogMDsgZm9udC1zaXplOiAxN3B4OyBmb250LXdlaWdodDogOTAwOyB9CiAgICAuZXhwb3J0LWNsb3NlIHsgYmFja2dyb3VuZDogI2ZlZjJmMjsgY29sb3I6ICNiOTFjMWM7IGJvcmRlcjogMXB4IHNvbGlkICNmY2E1YTU7IGJvcmRlci1yYWRpdXM6IDhweDsgcGFkZGluZzogNXB4IDEycHg7IGZvbnQtd2VpZ2h0OiA5MDA7IGN1cnNvcjogcG9pbnRlcjsgfQogICAgLmV4cG9ydC1hY3Rpb25zIHsgZGlzcGxheTogZ3JpZDsgZ3JpZC10ZW1wbGF0ZS1jb2x1bW5zOiAxZnIgMWZyOyBnYXA6IDhweDsgbWFyZ2luLWJvdHRvbTogMTJweDsgfQogICAgLmV4cC1idG4geyBwYWRkaW5nOiAxMXB4OyBib3JkZXItcmFkaXVzOiA5cHg7IGJvcmRlcjogMS41cHggc29saWQgdmFyKC0tbGluZS1zdHJvbmcpOyBiYWNrZ3JvdW5kOiAjZjhmYWZjOyBmb250LXdlaWdodDogOTAwOyBjdXJzb3I6IHBvaW50ZXI7IH0KICAgIC5leHAtYnRuLndhIHsgZ3JpZC1jb2x1bW46IDEgLyAtMTsgYmFja2dyb3VuZDogIzE1ODAzZDsgY29sb3I6ICNmZmY7IGJvcmRlci1jb2xvcjogIzE0NTMyZDsgfQogICAgLmV4cC1idG4uZ3JlZW4geyBiYWNrZ3JvdW5kOiAjZGNmY2U3OyBjb2xvcjogIzE0NTMyZDsgYm9yZGVyLWNvbG9yOiAjMTZhMzRhOyB9CiAgICAuZXhwLWJ0bi5ibHVlIHsgYmFja2dyb3VuZDogI2RiZWFmZTsgY29sb3I6ICMxZTNhOGE7IGJvcmRlci1jb2xvcjogIzI1NjNlYjsgfQogICAgLmV4cG9ydC1wcmV2aWV3LXdyYXAgeyBib3JkZXI6IDFweCBzb2xpZCB2YXIoLS1saW5lKTsgYm9yZGVyLXJhZGl1czogMTBweDsgcGFkZGluZzogOHB4OyBiYWNrZ3JvdW5kOiAjZjhmYWZjOyB0ZXh0LWFsaWduOiBjZW50ZXI7IH0KICAgIC5leHBvcnQtcHJldmlldy13cmFwIGltZyB7IG1heC13aWR0aDogMTAwJTsgaGVpZ2h0OiBhdXRvOyBib3JkZXItcmFkaXVzOiA2cHg7IH0KICAgIC5leHBvcnQtbm90ZSB7IG1hcmdpbjogMTBweCAwIDAgMDsgZm9udC1zaXplOiAxM3B4OyBjb2xvcjogdmFyKC0tbXV0ZWQpOyB0ZXh0LWFsaWduOiBjZW50ZXI7IGZvbnQtd2VpZ2h0OiA3MDA7IH0KCiAgICBAa2V5ZnJhbWVzIHN1bW1hcnlQdWxzZSB7CiAgICAgIDAlIHsgYm94LXNoYWRvdzogMCAwIDAgMCByZ2JhKDMwLCA1OCwgOTUsIDAuMzUpOyB9CiAgICAgIDEwMCUgeyBib3gtc2hhZG93OiAwIDAgMCAxMHB4IHJnYmEoMzAsIDU4LCA5NSwgMCk7IH0KICAgIH0KICAgIC5zdW1tYXJ5LXN0cmlwLnB1bHNlIHsgYW5pbWF0aW9uOiBzdW1tYXJ5UHVsc2UgMC43cyBlYXNlLW91dCAyOyB9CgogICAgQG1lZGlhIChtYXgtd2lkdGg6IDYwMHB4KSB7CiAgICAgIGJvZHkgeyBwYWRkaW5nOiAwIDAgNzRweCAwOyBiYWNrZ3JvdW5kOiAjZmZmOyB9CiAgICAgIC5hcHAtaGVhZGVyLCAuY29udGFpbmVyIHsgYm9yZGVyLXJhZGl1czogMDsgYm9yZGVyLWxlZnQ6IG5vbmU7IGJvcmRlci1yaWdodDogbm9uZTsgYm94LXNoYWRvdzogbm9uZTsgfQogICAgICAuYXBwLWhlYWRlciB7IHBhZGRpbmc6IDEwcHggMTJweDsgfQogICAgICAuY29udGFpbmVyIHsgcGFkZGluZzogMTBweCAxMHB4IDE4cHggMTBweDsgfQogICAgICAuc3VtLWJveCB7IHBhZGRpbmc6IDhweCAxMHB4OyBnYXA6IDZweDsgfQogICAgICAuc3VtLWxibCB7IGZvbnQtc2l6ZTogY2FsYygxMy41cHggKiB2YXIoLS1zY2FsZSkpOyB3aGl0ZS1zcGFjZTogbm9ybWFsOyB9CiAgICAgIC5zdW0tbnVtIHsgbWluLXdpZHRoOiA5MnB4OyBwYWRkaW5nOiAzcHggN3B4OyBmb250LXNpemU6IGNhbGMoMTUuNXB4ICogdmFyKC0tc2NhbGUpKTsgfQogICAgICAuYm90dG9tLW5hdiB7IG1heC13aWR0aDogMTAwJTsgYm9yZGVyLWxlZnQ6IG5vbmU7IGJvcmRlci1yaWdodDogbm9uZTsgfQogICAgfQoKICAgIEBtZWRpYSBwcmludCB7CiAgICAgIGJvZHkgeyBiYWNrZ3JvdW5kOiAjZmZmOyBwYWRkaW5nOiAwOyB9CiAgICAgIC5hcHAtaGVhZGVyLCAuYm90dG9tLW5hdiwgLnNjcmVlbi10b3AgeyBkaXNwbGF5OiBub25lICFpbXBvcnRhbnQ7IH0KICAgICAgLmNvbnRhaW5lciB7IGJvcmRlcjogbm9uZTsgYm94LXNoYWRvdzogbm9uZTsgbWF4LXdpZHRoOiAxMDAlOyBwYWRkaW5nOiAwOyB9CiAgICB9CiAgPC9zdHlsZT4KPC9oZWFkPgo8Ym9keT4KCiAgPCEtLSDYp9mE2LTYsdmK2Lcg2KfZhNi52YTZiNmKIC0tPgogIDxoZWFkZXIgY2xhc3M9ImFwcC1oZWFkZXIiPgogICAgPGRpdiBjbGFzcz0iYnJhbmQtYXJlYSIgb25jbGljaz0ib3BlblNjcmVlbignaG9tZScpIj4KICAgICAgPGRpdiBjbGFzcz0iYnJhbmQtaWNvbiI+8J+Pm++4jzwvZGl2PgogICAgICA8ZGl2PgogICAgICAgIDxoMSBjbGFzcz0iYnJhbmQtdGl0bGUiPtmF2LnYsdi2INij2YjZhNin2K8g2LfZhzwvaDE+CiAgICAgICAgPHAgY2xhc3M9ImJyYW5kLXN1YiI+2YTZhNix2K7Yp9mFINmI2KfZhNis2LHYp9mG2YrYqjwvcD4KICAgICAgPC9kaXY+CiAgICA8L2Rpdj4KICAgIDxkaXYgY2xhc3M9ImhlYWRlci1hY3Rpb25zIj4KICAgICAgPGJ1dHRvbiBjbGFzcz0iem9vbS1idG4iIG9uY2xpY2s9ImNoYW5nZUZvbnQoLTAuMDgpIiB0aXRsZT0i2KrYtdi62YrYsSDYp9mE2K7YtyI+2KMtPC9idXR0b24+CiAgICAgIDxidXR0b24gY2xhc3M9Inpvb20tYnRuIiBvbmNsaWNrPSJjaGFuZ2VGb250KDAuMDgpIiB0aXRsZT0i2KrZg9io2YrYsSDYp9mE2K7YtyI+2KMrPC9idXR0b24+CiAgICA8L2Rpdj4KICA8L2hlYWRlcj4KCiAgPGRpdiBjbGFzcz0iY29udGFpbmVyIj4KCiAgICA8IS0tID09PT09PT09PT09PT09PT09PT09INin2YTYtNin2LTYqSDYp9mE2LHYptmK2LPZitipID09PT09PT09PT09PT09PT09PT09IC0tPgogICAgPGRpdiBjbGFzcz0ic2NyZWVuIGFjdGl2ZSIgaWQ9InNjcmVlbi1ob21lIj4KCiAgICAgIDwhLS0g2YXZhNiu2LUg2KfZhNij2LPYudin2LEg2KfZhNiz2LHZiti5IC0tPgogICAgICA8ZGl2IGNsYXNzPSJzdW1tYXJ5LXN0cmlwIj4KICAgICAgICA8ZGl2IGNsYXNzPSJzdW1tYXJ5LXRpdGxlIj4KICAgICAgICAgIDxzcGFuPvCfk4wg2KfZhNiq2YPZhNmB2Kkg2YLYtdin2K8g2KfZhNio2YrYuSAoKzEwJSk8L3NwYW4+CiAgICAgICAgICA8c3BhbiBzdHlsZT0iZm9udC1zaXplOjEycHg7IG9wYWNpdHk6MC45OyI+2KfYtti62Lcg2YTZhNiq2LnYr9mK2YQ8L3NwYW4+CiAgICAgICAgPC9kaXY+CgogICAgICAgIDwhLS0g2KfZhNi12YEg2KfZhNir2KfZhtmKOiDYqtmI2LHZitivINin2YTYr9ix2Kwg2YPYp9mF2YQgKNi52KfYptmE2Kkg2YPYrdmE2Yov2KPYstix2YIg2YXZiNit2K/YqSkgLS0+CiAgICAgICAgPGRpdiBjbGFzcz0idHJpcGxlLXJvdyI+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJzdW0tYm94IGZhbS1uYXZ5LWNvc3QiIG9uY2xpY2s9Im9wZW5TY3JlZW4oJ3NlYzEnKTsgc2V0VGltZW91dCgoKT0+e2NvbnN0IGVsPWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdiNCcpOyBpZihlbCl7ZWwuZm9jdXMoKTsgZWwuc2VsZWN0KCk7fX0sIDEyMCk7Ij4KICAgICAgICAgICAgPGRpdiBjbGFzcz0ic3VtLWluZm8iPgogICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJzdW0tbGJsIj7YqtmI2LHZitivINin2YTYr9ix2Kw8L3NwYW4+CiAgICAgICAgICAgICAgPHNwYW4gY2xhc3M9InN1bS10YWciPtiq2YPZhNmB2Kkg2LnZhNmK2Kc8L3NwYW4+CiAgICAgICAgICAgIDwvZGl2PgogICAgICAgICAgICA8c3BhbiBjbGFzcz0ic3VtLW51bSIgaWQ9InRpY2tfYjE5Ij4wLjAwPC9zcGFuPgogICAgICAgICAgPC9kaXY+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJzdW0tYm94IGZhbS1uYXZ5LTEwIiBvbmNsaWNrPSJvcGVuU2NyZWVuKCdzZWMzJykiPgogICAgICAgICAgICA8ZGl2IGNsYXNzPSJzdW0taW5mbyI+CiAgICAgICAgICAgICAgPHNwYW4gY2xhc3M9InN1bS1sYmwiPtiq2YjYsdmK2K8g2KfZhNiv2LHYrDwvc3Bhbj4KICAgICAgICAgICAgICA8c3BhbiBjbGFzcz0ic3VtLXRhZyI+KzEwJTwvc3Bhbj4KICAgICAgICAgICAgPC9kaXY+CiAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJzdW0tbnVtIiBpZD0idGlja19iMTlfMTAiPjAuMDA8L3NwYW4+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9InN1bS1ib3ggZmFtLW5hdnktMTUiIG9uY2xpY2s9Im9wZW5TY3JlZW4oJ3NlYzEnKTsgc2V0VGltZW91dCgoKT0+e2NvbnN0IGVsPWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdiNCcpOyBpZihlbCl7ZWwuZm9jdXMoKTsgZWwuc2VsZWN0KCk7fX0sIDEyMCk7Ij4KICAgICAgICAgICAgPGRpdiBjbGFzcz0ic3VtLWluZm8iPgogICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJzdW0tbGJsIj7YqtmI2LHZitivINin2YTYr9ix2Kw8L3NwYW4+CiAgICAgICAgICAgICAgPHNwYW4gY2xhc3M9InN1bS10YWciPisxNSDYrDwvc3Bhbj4KICAgICAgICAgICAgPC9kaXY+CiAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJzdW0tbnVtIiBpZD0idGlja19iMTlfMTVlZ3AiPjAuMDA8L3NwYW4+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICA8L2Rpdj4KCiAgICAgICAgPCEtLSDYp9mE2LXZgSDYp9mE2KPZiNmEOiDYp9mE2K/Ysdis2Kkg2KfZhNmG2KfZitmF2KkgKNi52KfYptmE2Kkg2K7Yttix2KfYoSDZhdmI2K3Yr9ipKSAtLT4KICAgICAgICA8ZGl2IGNsYXNzPSJ0cmlwbGUtcm93Ij4KICAgICAgICAgIDxkaXYgY2xhc3M9InN1bS1ib3ggZmFtLWdyZWVuLWNvc3QiIG9uY2xpY2s9Im9wZW5TY3JlZW4oJ3NlYzEnKTsgc2V0VGltZW91dCgoKT0+e2NvbnN0IGVsPWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdiNCcpOyBpZihlbCl7ZWwuZm9jdXMoKTsgZWwuc2VsZWN0KCk7fX0sIDEyMCk7Ij4KICAgICAgICAgICAgPGRpdiBjbGFzcz0ic3VtLWluZm8iPgogICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJzdW0tbGJsIj7Yp9mE2K/Ysdis2Kkg2KfZhNmG2KfZitmF2Kk8L3NwYW4+CiAgICAgICAgICAgICAgPHNwYW4gY2xhc3M9InN1bS10YWciPtiq2YPZhNmB2Kkg2LnZhNmK2Kc8L3NwYW4+CiAgICAgICAgICAgIDwvZGl2PgogICAgICAgICAgICA8c3BhbiBjbGFzcz0ic3VtLW51bSIgaWQ9InRpY2tfYjE2Ij4wLjAwPC9zcGFuPgogICAgICAgICAgPC9kaXY+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJzdW0tYm94IGZhbS1ncmVlbi0xMCIgb25jbGljaz0ib3BlblNjcmVlbignc2VjMycpIj4KICAgICAgICAgICAgPGRpdiBjbGFzcz0ic3VtLWluZm8iPgogICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJzdW0tbGJsIj7Yp9mE2K/Ysdis2Kkg2KfZhNmG2KfZitmF2Kk8L3NwYW4+CiAgICAgICAgICAgICAgPHNwYW4gY2xhc3M9InN1bS10YWciPisxMCU8L3NwYW4+CiAgICAgICAgICAgIDwvZGl2PgogICAgICAgICAgICA8c3BhbiBjbGFzcz0ic3VtLW51bSIgaWQ9InRpY2tfYjE2XzEwIj4wLjAwPC9zcGFuPgogICAgICAgICAgPC9kaXY+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJzdW0tYm94IGZhbS1ncmVlbi0xNSIgb25jbGljaz0ib3BlblNjcmVlbignc2VjMScpOyBzZXRUaW1lb3V0KCgpPT57Y29uc3QgZWw9ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2I0Jyk7IGlmKGVsKXtlbC5mb2N1cygpOyBlbC5zZWxlY3QoKTt9fSwgMTIwKTsiPgogICAgICAgICAgICA8ZGl2IGNsYXNzPSJzdW0taW5mbyI+CiAgICAgICAgICAgICAgPHNwYW4gY2xhc3M9InN1bS1sYmwiPtin2YTYr9ix2KzYqSDYp9mE2YbYp9mK2YXYqTwvc3Bhbj4KICAgICAgICAgICAgICA8c3BhbiBjbGFzcz0ic3VtLXRhZyI+KzE1INisPC9zcGFuPgogICAgICAgICAgICA8L2Rpdj4KICAgICAgICAgICAgPHNwYW4gY2xhc3M9InN1bS1udW0iIGlkPSJ0aWNrX2IxNl8xNWVncCI+MC4wMDwvc3Bhbj4KICAgICAgICAgIDwvZGl2PgogICAgICAgIDwvZGl2PgoKICAgICAgICA8IS0tINin2YTYtdmBINin2YTYq9in2YTYqzog2KfZhNi02LHYp9mK2K0gMyDYs9mFINmIIDIg2LPZhSAtLT4KICAgICAgICA8ZGl2IGNsYXNzPSJwYWlyLXJvdyI+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJzdW0tYm94IHNsYWItYW1iZXIiIG9uY2xpY2s9Im9wZW5TY3JlZW4oJ3NlYzMnKSI+CiAgICAgICAgICAgIDxkaXYgY2xhc3M9InN1bS1pbmZvIj4KICAgICAgICAgICAgICA8c3BhbiBjbGFzcz0ic3VtLWxibCI+2KjZiti5INi02LHYp9mK2K0gMyDYs9mFPC9zcGFuPgogICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJzdW0tdGFnIj4rMTAlPC9zcGFuPgogICAgICAgICAgICA8L2Rpdj4KICAgICAgICAgICAgPHNwYW4gY2xhc3M9InN1bS1udW0iIGlkPSJ0aWNrX3NsYWIzXzEwIj4wLjAwPC9zcGFuPgogICAgICAgICAgPC9kaXY+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJzdW0tYm94IHNsYWItdGVhbCIgb25jbGljaz0ib3BlblNjcmVlbignc2VjMycpIj4KICAgICAgICAgICAgPGRpdiBjbGFzcz0ic3VtLWluZm8iPgogICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJzdW0tbGJsIj7YqNmK2Lkg2LTYsdin2YrYrSAyINiz2YU8L3NwYW4+CiAgICAgICAgICAgICAgPHNwYW4gY2xhc3M9InN1bS10YWciPisxMCU8L3NwYW4+CiAgICAgICAgICAgIDwvZGl2PgogICAgICAgICAgICA8c3BhbiBjbGFzcz0ic3VtLW51bSIgaWQ9InRpY2tfc2xhYjJfMTAiPjAuMDA8L3NwYW4+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICA8L2Rpdj4KCiAgICAgICAgPCEtLSDYp9mE2LXZgSDYp9mE2LHYp9io2Lk6INii2K7YsSDYqNmG2K8g2YHZiiDYp9mE2LXZiNix2KkgKNio2YrYuSDYp9mE2K/YsdisINiq2YjYsdmK2K8gKyDYqtix2YPZitioICsg2YbZgtmEINmE2YTYstio2YjZhiArMTAlKSAtLT4KICAgICAgICA8ZGl2IGNsYXNzPSJwYWlyLXJvdyI+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJzdW0tYm94IGZhbS1uYXZ5LTE1IiBvbmNsaWNrPSJvcGVuU2NyZWVuKCdzZWMzJykiPgogICAgICAgICAgICA8ZGl2IGNsYXNzPSJzdW0taW5mbyI+CiAgICAgICAgICAgICAgPHNwYW4gY2xhc3M9InN1bS1sYmwiPtio2YrYuSDYp9mE2K/YsdisINiq2YjYsdmK2K8gKyDYqtix2YPZitioICsg2YbZgtmEPC9zcGFuPgogICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJzdW0tdGFnIj4rMTAlPC9zcGFuPgogICAgICAgICAgICA8L2Rpdj4KICAgICAgICAgICAgPHNwYW4gY2xhc3M9InN1bS1udW0iIGlkPSJ0aWNrX2QyNiI+MC4wMDwvc3Bhbj4KICAgICAgICAgIDwvZGl2PgogICAgICAgIDwvZGl2PgoKICAgICAgICA8IS0tINi12KfZgdmKINmF2YPYp9iz2Kgg2KfZhNio2YbZiNivICgxMCUpIC0tPgogICAgICAgIDxkaXYgY2xhc3M9InN1bW1hcnktdGl0bGUiIHN0eWxlPSJtYXJnaW4tdG9wOjEwcHg7IG1hcmdpbi1ib3R0b206OHB4OyI+CiAgICAgICAgICA8c3Bhbj7wn5KwINi12KfZgdmKINmF2YPYp9iz2Kgg2KfZhNio2YbZiNivICgrMTAlKTwvc3Bhbj4KICAgICAgICAgIDxzcGFuIHN0eWxlPSJmb250LXNpemU6MTJweDsgb3BhY2l0eTowLjk7Ij7Yp9i22LrYtyDZhNmE2KrZgdin2LXZitmEPC9zcGFuPgogICAgICAgIDwvZGl2PgogICAgICAgIDxkaXYgY2xhc3M9InBhaXItcm93Ij4KICAgICAgICAgIDxkaXYgY2xhc3M9InN1bS1ib3ggZmFtLW5hdnktY29zdCIgb25jbGljaz0ib3BlblNjcmVlbignc2VjMycpIj4KICAgICAgICAgICAgPGRpdiBjbGFzcz0ic3VtLWluZm8iPgogICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJzdW0tbGJsIj7ZhdmD2LPYqCDYqtmI2LHZitivINin2YTYr9ix2Kw8L3NwYW4+CiAgICAgICAgICAgICAgPHNwYW4gY2xhc3M9InN1bS10YWciPjEwJTwvc3Bhbj4KICAgICAgICAgICAgPC9kaXY+CiAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJzdW0tbnVtIiBpZD0iaG9tZV9wMjUiPjAuMDA8L3NwYW4+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9InN1bS1ib3ggZmFtLW5hdnktY29zdCIgb25jbGljaz0ib3BlblNjcmVlbignc2VjMycpIj4KICAgICAgICAgICAgPGRpdiBjbGFzcz0ic3VtLWluZm8iPgogICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJzdW0tbGJsIj7ZhdmD2LPYqCDYqtmI2LHZitivK9iq2LHZg9mK2Kgr2YbZgtmEPC9zcGFuPgogICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJzdW0tdGFnIj4xMCU8L3NwYW4+CiAgICAgICAgICAgIDwvZGl2PgogICAgICAgICAgICA8c3BhbiBjbGFzcz0ic3VtLW51bSIgaWQ9ImhvbWVfcDI2Ij4wLjAwPC9zcGFuPgogICAgICAgICAgPC9kaXY+CiAgICAgICAgPC9kaXY+CiAgICAgICAgPGRpdiBjbGFzcz0icGFpci1yb3ciPgogICAgICAgICAgPGRpdiBjbGFzcz0ic3VtLWJveCBmYW0tZ3JlZW4tY29zdCIgb25jbGljaz0ib3BlblNjcmVlbignc2VjMycpIj4KICAgICAgICAgICAgPGRpdiBjbGFzcz0ic3VtLWluZm8iPgogICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJzdW0tbGJsIj7ZhdmD2LPYqCDYtNix2KfZititIDMg2LPZhTwvc3Bhbj4KICAgICAgICAgICAgICA8c3BhbiBjbGFzcz0ic3VtLXRhZyI+MTAlPC9zcGFuPgogICAgICAgICAgICA8L2Rpdj4KICAgICAgICAgICAgPHNwYW4gY2xhc3M9InN1bS1udW0iIGlkPSJob21lX3AyMyI+MC4wMDwvc3Bhbj4KICAgICAgICAgIDwvZGl2PgogICAgICAgICAgPGRpdiBjbGFzcz0ic3VtLWJveCBmYW0tZ3JlZW4tY29zdCIgb25jbGljaz0ib3BlblNjcmVlbignc2VjMycpIj4KICAgICAgICAgICAgPGRpdiBjbGFzcz0ic3VtLWluZm8iPgogICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJzdW0tbGJsIj7ZhdmD2LPYqCDYtNix2KfZititIDIg2LPZhTwvc3Bhbj4KICAgICAgICAgICAgICA8c3BhbiBjbGFzcz0ic3VtLXRhZyI+MTAlPC9zcGFuPgogICAgICAgICAgICA8L2Rpdj4KICAgICAgICAgICAgPHNwYW4gY2xhc3M9InN1bS1udW0iIGlkPSJob21lX3AyNCI+MC4wMDwvc3Bhbj4KICAgICAgICAgIDwvZGl2PgogICAgICAgIDwvZGl2PgoKICAgICAgPC9kaXY+CgogICAgICA8IS0tINmC2KfYptmF2Kkg2KfZhNij2YLYs9in2YUg2KfZhNmI2KfYttit2KkgLS0+CiAgICAgIDxkaXYgY2xhc3M9Im1lbnUtbGlzdCI+CgogICAgICAgIDxkaXYgY2xhc3M9Im1lbnUtY2FyZCBmZWF0dXJlZCBncmVlbi1hY2NlbnQiIG9uY2xpY2s9Im9wZW5TY3JlZW4oJ3NlYzEnKTsgc2V0VGltZW91dCgoKT0+e2NvbnN0IGVsPWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdiNCcpOyBpZihlbCl7ZWwuZm9jdXMoKTsgZWwuc2VsZWN0KCk7fX0sIDEyMCk7Ij4KICAgICAgICAgIDxkaXYgY2xhc3M9Im1jLWxlZnQiPgogICAgICAgICAgICA8ZGl2IGNsYXNzPSJtYy1pY29uIj7wn6exPC9kaXY+CiAgICAgICAgICAgIDxkaXY+CiAgICAgICAgICAgICAgPGgyIGNsYXNzPSJtYy10aXRsZSI+2KPZiNmE2KfZizog2KrZg9in2YTZitmBINin2YTZiNix2LTYqSDZiNin2YTYrtin2YU8L2gyPgogICAgICAgICAgICAgIDxwIGNsYXNzPSJtYy1kZXNjIj7Ys9i52LEg2K7Yp9mFIDMg2LPZhSDZiCAyINiz2YXYjCDYp9mE2KrZgti32YrYudiMINin2YTZhtmC2YTYjCDZiNin2YTYqtix2YPZitioPC9wPgogICAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDwvZGl2PgogICAgICAgICAgPGRpdiBjbGFzcz0ibWMtYXJyb3ciPuKGkDwvZGl2PgogICAgICAgIDwvZGl2PgoKICAgICAgICA8ZGl2IGNsYXNzPSJtZW51LWNhcmQgYmx1ZS1hY2NlbnQiIG9uY2xpY2s9Im9wZW5TY3JlZW4oJ3NlYzMnKSI+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJtYy1sZWZ0Ij4KICAgICAgICAgICAgPGRpdiBjbGFzcz0ibWMtaWNvbiI+8J+Pt++4jzwvZGl2PgogICAgICAgICAgICA8ZGl2PgogICAgICAgICAgICAgIDxoMiBjbGFzcz0ibWMtdGl0bGUiPtir2KfZhNir2KfZizog2KzYr9mI2YQg2KfZhNio2YrYuSDYp9mE2KLZhNmKPC9oMj4KICAgICAgICAgICAgICA8cCBjbGFzcz0ibWMtZGVzYyI+2KrYrdiv2YrYryDZhtiz2KjYqSDYp9mE2YXZg9iz2Kgg2YjYs9i52LEg2KfZhNio2YrYuSDYp9mE2YXZgtiq2LHYrSDZhNmE2LLYqNmI2YY8L3A+CiAgICAgICAgICAgIDwvZGl2PgogICAgICAgICAgPC9kaXY+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJtYy1hcnJvdyI+4oaQPC9kaXY+CiAgICAgICAgPC9kaXY+CgogICAgICAgIDxkaXYgY2xhc3M9Im1lbnUtY2FyZCIgc3R5bGU9ImJvcmRlci1yaWdodC1jb2xvcjojYjQ1MzA5OyIgb25jbGljaz0ib3BlblNjcmVlbignbWF0ZXJpYWxzJykiPgogICAgICAgICAgPGRpdiBjbGFzcz0ibWMtbGVmdCI+CiAgICAgICAgICAgIDxkaXYgY2xhc3M9Im1jLWljb24iIHN0eWxlPSJiYWNrZ3JvdW5kOiNmZWYzYzc7IGJvcmRlci1jb2xvcjojYjQ1MzA5OyI+8J+qqDwvZGl2PgogICAgICAgICAgICA8ZGl2PgogICAgICAgICAgICAgIDxoMiBjbGFzcz0ibWMtdGl0bGUiPtiq2YPZhNmB2Kkg2YjYqNmK2Lkg2KfZhNi02LHYp9mK2K0gMiDYs9mFINmIIDMg2LPZhTwvaDI+CiAgICAgICAgICAgICAgPHAgY2xhc3M9Im1jLWRlc2MiPtit2LPYp9ioINiq2YPZhNmB2Kkg2YXYqtixINin2YTYtNix2KfYptitICjYrtin2YUgKyDZhtmC2YQgKyDYqtmC2LfZiti5KdiMINiz2LnYsSDYp9mE2KjZiti52Iwg2YjYp9mE2YXZg9iz2Kg8L3A+CiAgICAgICAgICAgIDwvZGl2PgogICAgICAgICAgPC9kaXY+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJtYy1hcnJvdyI+4oaQPC9kaXY+CiAgICAgICAgPC9kaXY+CgogICAgICAgIDxkaXYgY2xhc3M9Im1lbnUtY2FyZCIgb25jbGljaz0ib3BlbkV4cG9ydFNoZWV0KCkiPgogICAgICAgICAgPGRpdiBjbGFzcz0ibWMtbGVmdCI+CiAgICAgICAgICAgIDxkaXYgY2xhc3M9Im1jLWljb24iPvCflqjvuI88L2Rpdj4KICAgICAgICAgICAgPGRpdj4KICAgICAgICAgICAgICA8aDIgY2xhc3M9Im1jLXRpdGxlIj7Yt9io2KfYudipIFBERiDYo9mIINi12YjYsdipINmE2YTZiNin2KrYs9in2Kg8L2gyPgogICAgICAgICAgICAgIDxwIGNsYXNzPSJtYy1kZXNjIj7Yqti12K/ZitixINmD2LTZgSDYp9mE2K3Ys9in2Kgg2LXZiNix2KkgUE5HINij2YggUERGINmI2YXYtNin2LHZg9iq2Ycg2YXYqNin2LTYsdipPC9wPgogICAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDwvZGl2PgogICAgICAgICAgPGRpdiBjbGFzcz0ibWMtYXJyb3ciPuKGkDwvZGl2PgogICAgICAgIDwvZGl2PgoKICAgICAgICA8ZGl2IGNsYXNzPSJtZW51LWNhcmQiIHN0eWxlPSJib3JkZXItcmlnaHQtY29sb3I6I2VmNDQ0NDsiIG9uY2xpY2s9ImlmKGNvbmZpcm0oJ9mH2YQg2KrYsdmK2K8g2KfYs9iq2LnYp9iv2Kkg2KfZhNij2LHZgtin2YUg2KfZhNin2YHYqtix2KfYttmK2KnYnycpKSByZXNldERlZmF1bHRzKCkiPgogICAgICAgICAgPGRpdiBjbGFzcz0ibWMtbGVmdCI+CiAgICAgICAgICAgIDxkaXYgY2xhc3M9Im1jLWljb24iIHN0eWxlPSJiYWNrZ3JvdW5kOiNmZWUyZTI7IGJvcmRlci1jb2xvcjojZWY0NDQ0OyI+8J+UhDwvZGl2PgogICAgICAgICAgICA8ZGl2PgogICAgICAgICAgICAgIDxoMiBjbGFzcz0ibWMtdGl0bGUiPtin2LPYqti52KfYr9ipINin2YTZgtmK2YUg2KfZhNin2YHYqtix2KfYttmK2Kk8L2gyPgogICAgICAgICAgICAgIDxwIGNsYXNzPSJtYy1kZXNjIj7Ypdix2KzYp9i5INis2YXZiti5INin2YTYo9iz2LnYp9ixINmI2KfZhNmF2YLYp9iz2KfYqiDZhNmE2KjYr9in2YrYqTwvcD4KICAgICAgICAgICAgPC9kaXY+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9Im1jLWFycm93IiBzdHlsZT0iYmFja2dyb3VuZDojZmVlMmUyOyBjb2xvcjojYjkxYzFjOyI+4oa6PC9kaXY+CiAgICAgICAgPC9kaXY+CgogICAgICA8L2Rpdj4KICAgIDwvZGl2PgoKICAgIDwhLS0gPT09PT09PT09PT09PT09PT09PT0g2KfZhNi02KfYtNipIDE6INij2YjZhNin2YsgPT09PT09PT09PT09PT09PT09PT0gLS0+CiAgICA8ZGl2IGNsYXNzPSJzY3JlZW4iIGlkPSJzY3JlZW4tc2VjMSI+CiAgICAgIDxkaXYgY2xhc3M9InNjcmVlbi10b3AiPgogICAgICAgIDxidXR0b24gY2xhc3M9ImJhY2stYnRuIiBvbmNsaWNrPSJvcGVuU2NyZWVuKCdob21lJykiPuKGkiDYp9mE2LHYptmK2LPZitipPC9idXR0b24+CiAgICAgICAgPHNwYW4gY2xhc3M9InNjcmVlbi1oZWFkaW5nIj7Yo9mI2YTYp9mLOiDYqtmD2KfZhNmK2YEg2KfZhNmI2LHYtNipPC9zcGFuPgogICAgICA8L2Rpdj4KICAgICAgPGRpdiBzdHlsZT0iYmFja2dyb3VuZDojZmZmYmViOyBib3JkZXI6MS41cHggc29saWQgI2Y1OWUwYjsgYm9yZGVyLXJhZGl1czoxMnB4OyBwYWRkaW5nOjhweCAxMnB4OyBtYXJnaW4tYm90dG9tOjEycHg7IGRpc3BsYXk6ZmxleDsgYWxpZ24taXRlbXM6Y2VudGVyOyBqdXN0aWZ5LWNvbnRlbnQ6c3BhY2UtYmV0d2VlbjsgZ2FwOjhweDsgZm9udC1zaXplOjE0LjVweDsgZm9udC13ZWlnaHQ6ODAwOyI+CiAgICAgICAgPGxhYmVsIGZvcj0iYXV0b0p1bXBIb21lIiBzdHlsZT0iY3Vyc29yOnBvaW50ZXI7IG1hcmdpbjowOyI+4pqhINiq2K3ZiNmK2YQg2KrZhNmC2KfYptmKINmE2YTYsdim2YrYs9mK2Kkg2KjYudivINil2K/Yrtin2YQgMyDYs9mFINir2YUgMiDYs9mFPC9sYWJlbD4KICAgICAgICA8aW5wdXQgdHlwZT0iY2hlY2tib3giIGlkPSJhdXRvSnVtcEhvbWUiIGNoZWNrZWQgc3R5bGU9IndpZHRoOjIwcHg7IGhlaWdodDoyMHB4OyBhY2NlbnQtY29sb3I6I2Q5NzcwNjsgY3Vyc29yOnBvaW50ZXI7IiAvPgogICAgICA8L2Rpdj4KCiAgICAgIDwhLS0g2YXYsdio2Lkg2KXYr9iu2KfZhCDYp9mE2KjZitin2YbYp9iqIC0tPgogICAgICA8ZGl2IGNsYXNzPSJwYW5lbCBpbnB1dHMtcGFuZWwiPgogICAgICAgIDxkaXYgY2xhc3M9InBhbmVsLWhlYWQiPgogICAgICAgICAgPHNwYW4+4pyP77iPINmF2LHYqNi5INil2K/Yrtin2YQg2KfZhNio2YrYp9mG2KfYqjwvc3Bhbj4KICAgICAgICAgIDxzcGFuPtij2LPYudin2LEg2YjZhdmC2KfYs9in2Kog2KfZhNmI2LHYtNipPC9zcGFuPgogICAgICAgIDwvZGl2PgogICAgICAgIDxkaXYgY2xhc3M9InBhbmVsLWJvZHkiPgoKICAgICAgICAgIDxkaXYgY2xhc3M9Imdyb3VwLWxhYmVsIj4xLiDYo9iz2LnYp9ixINin2YTYrtin2YUg2KfZhNij2LPYp9iz2YrYqSAoMyDYs9mFINir2YUgMiDYs9mFKTwvZGl2PgogICAgICAgICAgPGRpdiBjbGFzcz0iZmllbGQtcm93Ij4KICAgICAgICAgICAgPGxhYmVsIGZvcj0iYjQiPtiz2LnYsSDZhdiq2LEg2KfZhNiu2KfZhSDZhNmK2Ygg2K3ZhNin2YrYqCAzINiz2YUgKNmB2KfYqtmI2LHYqSk8L2xhYmVsPgogICAgICAgICAgICA8aW5wdXQgdHlwZT0ibnVtYmVyIiBjbGFzcz0iaW5wIiBpZD0iYjQiIHN0ZXA9ImFueSIgdmFsdWU9IjEzNTAiIC8+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImZpZWxkLXJvdyI+CiAgICAgICAgICAgIDxsYWJlbCBmb3I9ImI1Ij7Ys9i52LEg2YXYqtixINin2YTYrtin2YUg2YTZitmIINit2YTYp9mK2KggMiDYs9mFICjZgdin2KrZiNix2KkpPC9sYWJlbD4KICAgICAgICAgICAgPGlucHV0IHR5cGU9Im51bWJlciIgY2xhc3M9ImlucCIgaWQ9ImI1IiBzdGVwPSJhbnkiIHZhbHVlPSI5MTAiIC8+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxidXR0b24gdHlwZT0iYnV0dG9uIiBvbmNsaWNrPSJjYWxjdWxhdGUoKTsgaWYoZG9jdW1lbnQuYWN0aXZlRWxlbWVudCkgZG9jdW1lbnQuYWN0aXZlRWxlbWVudC5ibHVyKCk7IG9wZW5TY3JlZW4oJ2hvbWUnKTsiIHN0eWxlPSJ3aWR0aDoxMDAlOyBtYXJnaW4tdG9wOjhweDsgcGFkZGluZzoxMnB4OyBib3JkZXItcmFkaXVzOjEycHg7IGJvcmRlcjoycHggc29saWQgIzA2NGUzYjsgYmFja2dyb3VuZDojMTU1NzI0OyBjb2xvcjojZmZmZmZmOyBmb250LXNpemU6MTdweDsgZm9udC13ZWlnaHQ6OTAwOyBmb250LWZhbWlseTppbmhlcml0OyBjdXJzb3I6cG9pbnRlcjsiPuKchSDYp9it2LPYqCDZiNin2LnYsdi2INin2YTYqtmD2KfZhNmK2YEg2YHZiiDYp9mE2LTYp9i02Kkg2KfZhNix2KbZitiz2YrYqTwvYnV0dG9uPgoKCgogICAgICAgICAgPGRpdiBjbGFzcz0iZ3JvdXAtbGFiZWwiPjIuINin2YTYudix2KjZitip2Iwg2KfZhNij2YXYqtin2LHYjCDYp9mE2LXZhtin2YrYudmK2Iwg2KfZhNmG2YLZhNiMINmI2KfZhNil2YPYsdin2YXZitin2Ko8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImZpZWxkLXJvdyI+CiAgICAgICAgICAgIDxsYWJlbCBmb3I9ImI3Ij7ZgdmE2YjYsyDYp9mE2LnYsdio2YrYqSAvINmG2YLZhCDYp9mE2YbZgtmE2Kkg2YTZhNmI2LHYtNipICjYrNmG2YrZhyk8L2xhYmVsPgogICAgICAgICAgICA8aW5wdXQgdHlwZT0ibnVtYmVyIiBjbGFzcz0iaW5wIiBpZD0iYjciIHN0ZXA9ImFueSIgdmFsdWU9IjUwMDAiIC8+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImZpZWxkLXJvdyI+CiAgICAgICAgICAgIDxsYWJlbCBmb3I9ImI4Ij7Zg9mFINmF2KrYsSDZgdmKINin2YTYudix2KjZitipIDMg2LPZhSAo2YXCsik8L2xhYmVsPgogICAgICAgICAgICA8aW5wdXQgdHlwZT0ibnVtYmVyIiBjbGFzcz0iaW5wIiBpZD0iYjgiIHN0ZXA9ImFueSIgdmFsdWU9IjkwIiAvPgogICAgICAgICAgPC9kaXY+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJmaWVsZC1yb3ciPgogICAgICAgICAgICA8bGFiZWwgZm9yPSJiOSI+2YPZhSDZhdiq2LEg2YHZiiDYp9mE2LnYsdio2YrYqSAyINiz2YUgKNmFwrIpPC9sYWJlbD4KICAgICAgICAgICAgPGlucHV0IHR5cGU9Im51bWJlciIgY2xhc3M9ImlucCIgaWQ9ImI5IiBzdGVwPSJhbnkiIHZhbHVlPSIxNDAiIC8+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImZpZWxkLXJvdyI+CiAgICAgICAgICAgIDxsYWJlbCBmb3I9ImI2Ij7Yp9mE2LXZhtin2YrYudmKIC8g2KrZg9mE2YHYqSDYp9mE2KrZgti32YrYuSDZhNmE2YXYqtixICjZhcKyKTwvbGFiZWw+CiAgICAgICAgICAgIDxpbnB1dCB0eXBlPSJudW1iZXIiIGNsYXNzPSJpbnAiIGlkPSJiNiIgc3RlcD0iYW55IiB2YWx1ZT0iNzAiIC8+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImZpZWxkLXJvdyI+CiAgICAgICAgICAgIDxsYWJlbCBmb3I9ImIxMyI+2KfZhNmG2YLZhCDZhNmE2LLYqNmI2YYgLyDZhdiq2LEg2LfZiNmE2YogKNis2YbZitmHKTwvbGFiZWw+CiAgICAgICAgICAgIDxpbnB1dCB0eXBlPSJudW1iZXIiIGNsYXNzPSJpbnAiIGlkPSJiMTMiIHN0ZXA9ImFueSIgdmFsdWU9IjciIC8+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImZpZWxkLXJvdyI+CiAgICAgICAgICAgIDxsYWJlbCBmb3I9InRpcHMiPtil2YPYsdin2YXZitin2KogKNis2YbZitmHKTwvbGFiZWw+CiAgICAgICAgICAgIDxpbnB1dCB0eXBlPSJudW1iZXIiIGNsYXNzPSJpbnAiIGlkPSJ0aXBzIiBzdGVwPSJhbnkiIHZhbHVlPSIwIiAvPgogICAgICAgICAgPC9kaXY+CgogICAgICAgICAgPGRpdiBjbGFzcz0iZ3JvdXAtbGFiZWwiPjMuINiq2YPZhNmB2Kkg2KrYsdmD2YrYqCDYp9mE2K/YsdisINmI2YXZgtin2LPYp9iqINin2YTYr9ix2KzYqTwvZGl2PgogICAgICAgICAgPGRpdiBjbGFzcz0iZmllbGQtcm93Ij4KICAgICAgICAgICAgPGxhYmVsIGZvcj0iYjEyIj7YqtmD2YTZgdipINiq2LHZg9mK2Kgg2KfZhNiv2LHYrCAo2YTZhNmF2KrYsSDYp9mE2LfZiNmE2YogLyDYrNmG2YrZhyk8L2xhYmVsPgogICAgICAgICAgICA8aW5wdXQgdHlwZT0ibnVtYmVyIiBjbGFzcz0iaW5wIiBpZD0iYjEyIiBzdGVwPSJhbnkiIHZhbHVlPSIzNSIgLz4KICAgICAgICAgIDwvZGl2PgogICAgICAgICAgPGRpdiBjbGFzcz0iZmllbGQtcm93Ij4KICAgICAgICAgICAgPGxhYmVsIGZvcj0iZXh0cmFfd3NfY29zdCI+2YXYtdin2LHZitmBINmI2LHYtNipINil2LbYp9mB2YrYqSAvINmF2LPYqtmE2LLZhdin2Kog2KrYsdmD2YrYqCAo2KzZhtmK2YcpPC9sYWJlbD4KICAgICAgICAgICAgPGlucHV0IHR5cGU9Im51bWJlciIgY2xhc3M9ImlucCIgaWQ9ImV4dHJhX3dzX2Nvc3QiIHN0ZXA9ImFueSIgdmFsdWU9IjAiIC8+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImZpZWxkLXJvdyI+CiAgICAgICAgICAgIDxsYWJlbCBmb3I9ImIxMCI+2YXYqtmI2LPYtyDYudix2LYg2KfZhNiv2LHYrNipINin2YTZhtin2YrZhdipICjZhdiq2LEpPC9sYWJlbD4KICAgICAgICAgICAgPGlucHV0IHR5cGU9Im51bWJlciIgY2xhc3M9ImlucCIgaWQ9ImIxMCIgc3RlcD0iMC4wMSIgdmFsdWU9IjAuMyIgLz4KICAgICAgICAgIDwvZGl2PgogICAgICAgICAgPGRpdiBjbGFzcz0iZmllbGQtcm93Ij4KICAgICAgICAgICAgPGxhYmVsIGZvcj0iYjExIj7Zhdiq2YjYs9i3INin2LHYqtmB2KfYuSDYp9mE2K/Ysdis2Kkg2KfZhNmC2KfZitmF2KkgKNmF2KrYsSk8L2xhYmVsPgogICAgICAgICAgICA8aW5wdXQgdHlwZT0ibnVtYmVyIiBjbGFzcz0iaW5wIiBpZD0iYjExIiBzdGVwPSIwLjAxIiB2YWx1ZT0iMC4xNCIgLz4KICAgICAgICAgIDwvZGl2PgoKICAgICAgICA8L2Rpdj4KICAgICAgPC9kaXY+CgogICAgICA8IS0tINmF2LHYqNi5INin2YTZhtiq2KfYptisIC0tPgogICAgICA8ZGl2IGNsYXNzPSJwYW5lbCByZXN1bHRzLXBhbmVsIj4KICAgICAgICA8ZGl2IGNsYXNzPSJwYW5lbC1oZWFkIj4KICAgICAgICAgIDxzcGFuPvCfk4og2YXYsdio2Lkg2KfZhNmG2KrYp9im2Kw8L3NwYW4+CiAgICAgICAgICA8c3Bhbj7Yp9mE2KrZg9mE2YHYqSDYp9mE2YHYudmE2YrYqTwvc3Bhbj4KICAgICAgICA8L2Rpdj4KICAgICAgICA8ZGl2IGNsYXNzPSJwYW5lbC1ib2R5Ij4KCiAgICAgICAgICA8ZGl2IHN0eWxlPSJkaXNwbGF5OmdyaWQ7IGdyaWQtdGVtcGxhdGUtY29sdW1uczoxZnIgMWZyOyBnYXA6OHB4OyBtYXJnaW4tYm90dG9tOjEwcHg7Ij4KICAgICAgICAgICAgPGRpdiBzdHlsZT0iYmFja2dyb3VuZDojZmVmY2U4OyBib3JkZXI6MS41cHggc29saWQgI2Q5NzcwNjsgYm9yZGVyLXJhZGl1czoxMHB4OyBwYWRkaW5nOjhweDsgdGV4dC1hbGlnbjpjZW50ZXI7Ij4KICAgICAgICAgICAgICA8ZGl2IHN0eWxlPSJmb250LXNpemU6MTMuNXB4OyBmb250LXdlaWdodDo4MDA7IGNvbG9yOiM3ODM1MGY7Ij7YqNmK2Lkg2LTYsdin2YrYrSAzINiz2YUgKDEwJSk8L2Rpdj4KICAgICAgICAgICAgICA8ZGl2IHN0eWxlPSJmb250LXNpemU6MTlweDsgZm9udC13ZWlnaHQ6OTAwOyBjb2xvcjojMTExODI3OyBkaXJlY3Rpb246bHRyOyIgaWQ9InNlYzFfbGl2ZV9kMjMiPjAuMDA8L2Rpdj4KICAgICAgICAgICAgPC9kaXY+CiAgICAgICAgICAgIDxkaXYgc3R5bGU9ImJhY2tncm91bmQ6I2VjZmRmNTsgYm9yZGVyOjEuNXB4IHNvbGlkICMwNTk2Njk7IGJvcmRlci1yYWRpdXM6MTBweDsgcGFkZGluZzo4cHg7IHRleHQtYWxpZ246Y2VudGVyOyI+CiAgICAgICAgICAgICAgPGRpdiBzdHlsZT0iZm9udC1zaXplOjEzLjVweDsgZm9udC13ZWlnaHQ6ODAwOyBjb2xvcjojMDY1ZjQ2OyI+2KjZiti5INi02LHYp9mK2K0gMiDYs9mFICgxMCUpPC9kaXY+CiAgICAgICAgICAgICAgPGRpdiBzdHlsZT0iZm9udC1zaXplOjE5cHg7IGZvbnQtd2VpZ2h0OjkwMDsgY29sb3I6IzExMTgyNzsgZGlyZWN0aW9uOmx0cjsiIGlkPSJzZWMxX2xpdmVfZDI0Ij4wLjAwPC9kaXY+CiAgICAgICAgICAgIDwvZGl2PgogICAgICAgICAgPC9kaXY+CgogICAgICAgICAgPGRpdiBzdHlsZT0iZGlzcGxheTpncmlkOyBncmlkLXRlbXBsYXRlLWNvbHVtbnM6MWZyIDFmcjsgZ2FwOjhweDsgbWFyZ2luOjEwcHggMDsiPgogICAgICAgICAgICA8ZGl2IGNsYXNzPSJoaWdobGlnaHQtY2FyZCBhbWJlciIgc3R5bGU9Im1hcmdpbjowOyBmbGV4LWRpcmVjdGlvbjpjb2x1bW47IGFsaWduLWl0ZW1zOmNlbnRlcjsgdGV4dC1hbGlnbjpjZW50ZXI7IGdhcDo2cHg7Ij4KICAgICAgICAgICAgICA8bGFiZWwgc3R5bGU9ImZvbnQtc2l6ZTpjYWxjKDE1cHggKiB2YXIoLS1zY2FsZSkpOyI+2KjZiti5INin2YTYr9ix2KwgKNmF2YPYs9ioIDEwJSk8L2xhYmVsPgogICAgICAgICAgICAgIDxkaXYgY2xhc3M9InJlcyIgaWQ9InJlc19zdGFpcnNfMTAiIHN0eWxlPSJ3aWR0aDoxMDAlOyI+MC4wMDwvZGl2PgogICAgICAgICAgICA8L2Rpdj4KICAgICAgICAgICAgPGRpdiBjbGFzcz0iaGlnaGxpZ2h0LWNhcmQgZ3JlZW4iIHN0eWxlPSJtYXJnaW46MDsgZmxleC1kaXJlY3Rpb246Y29sdW1uOyBhbGlnbi1pdGVtczpjZW50ZXI7IHRleHQtYWxpZ246Y2VudGVyOyBnYXA6NnB4OyI+CiAgICAgICAgICAgICAgPGxhYmVsIHN0eWxlPSJmb250LXNpemU6Y2FsYygxNXB4ICogdmFyKC0tc2NhbGUpKTsiPtio2YrYuSDYp9mE2LTYsdin2KbYrSAo2YXZg9iz2KggMTAlKTwvbGFiZWw+CiAgICAgICAgICAgICAgPGRpdiBjbGFzcz0icmVzIiBpZD0icmVzX3NsYWJzXzEwIiBzdHlsZT0id2lkdGg6MTAwJTsgbWluLXdpZHRoOjA7IGZvbnQtc2l6ZTpjYWxjKDE1cHggKiB2YXIoLS1zY2FsZSkpOyI+MC4wMCAvIDAuMDA8L2Rpdj4KICAgICAgICAgICAgPC9kaXY+CiAgICAgICAgICA8L2Rpdj4KCiAgICAgICAgICA8ZGl2IGNsYXNzPSJmaWVsZC1yb3ciPgogICAgICAgICAgICA8bGFiZWw+2KrZg9in2YXZhCDZhdiq2LEg2KfZhNmF2LHYqNi5INin2YTZgdi52YTZiiAzINiz2YUgKNiq2YLYt9mK2Lkg2YjYtNit2YYpPC9sYWJlbD4KICAgICAgICAgICAgPGRpdiBjbGFzcz0icmVzIiBpZD0iYjE1Ij4wLjAwPC9kaXY+CiAgICAgICAgICA8L2Rpdj4KCiAgICAgICAgICA8ZGl2IGNsYXNzPSJoaWdobGlnaHQtY2FyZCBncmVlbiI+CiAgICAgICAgICAgIDxsYWJlbD7wn5S5INiq2YPZhNmB2Kkg2KfZhNiv2LHYrNipINin2YTZhtin2YrZhdipINmB2YLYtyDZhNmE2YXYqtixINin2YTYt9mI2YTZiiAoMzAg2LPZhSk8L2xhYmVsPgogICAgICAgICAgICA8ZGl2IGNsYXNzPSJyZXMiIGlkPSJiMTYiPjAuMDA8L2Rpdj4KICAgICAgICAgIDwvZGl2PgoKICAgICAgICAgIDxkaXYgY2xhc3M9ImZpZWxkLXJvdyI+CiAgICAgICAgICAgIDxsYWJlbD7YqtmD2KfZhdmEINmF2KrYsSDYp9mE2YXYsdio2Lkg2KfZhNmB2LnZhNmKIDIg2LPZhSAo2KrZgti32YrYuSDZiNi02K3Zhik8L2xhYmVsPgogICAgICAgICAgICA8ZGl2IGNsYXNzPSJyZXMiIGlkPSJiMTciPjAuMDA8L2Rpdj4KICAgICAgICAgIDwvZGl2PgoKICAgICAgICAgIDxkaXYgY2xhc3M9ImZpZWxkLXJvdyI+CiAgICAgICAgICAgIDxsYWJlbD7YqtmD2YTZgdipINiv2LHYrNipINin2YTZgtin2YrZhdipINmE2YTZhdiq2LEg2KfZhNi32YjZhNmKICgxNCDYs9mFKTwvbGFiZWw+CiAgICAgICAgICAgIDxkaXYgY2xhc3M9InJlcyIgaWQ9ImIxOCI+MC4wMDwvZGl2PgogICAgICAgICAgPC9kaXY+CgogICAgICAgICAgPGRpdiBjbGFzcz0iaGlnaGxpZ2h0LWNhcmQgYW1iZXIiPgogICAgICAgICAgICA8bGFiZWw+4q2QINiq2YPZhNmB2Kkg2KrZiNix2YrYryDYp9mE2YXYqtixINin2YTYt9mI2YTZiiDZgdmC2LcgKNio2K/ZiNmGINiq2LHZg9mK2Kgg2KPZiCDZhtmC2YQg2YTZhNiy2KjZiNmGKTwvbGFiZWw+CiAgICAgICAgICAgIDxkaXYgY2xhc3M9InJlcyIgaWQ9ImIxOSI+MC4wMDwvZGl2PgogICAgICAgICAgPC9kaXY+CgogICAgICAgICAgPGRpdiBjbGFzcz0iaGlnaGxpZ2h0LWNhcmQgZ3JlZW4iPgogICAgICAgICAgICA8bGFiZWw+8J+boO+4jyDYqtmD2YTZgdipINiq2LHZg9mK2Kgg2KfZhNiv2LHYrCArINin2YTZhdiz2KrZhNiy2YXYp9iqICjZhNmE2YXYqtixINin2YTYt9mI2YTZiik8L2xhYmVsPgogICAgICAgICAgICA8ZGl2IGNsYXNzPSJyZXMiIGlkPSJyZXNfc3RhaXJfaW5zdGFsbCI+MzUuMDA8L2Rpdj4KICAgICAgICAgIDwvZGl2PgoKICAgICAgICAgIDxkaXYgY2xhc3M9ImhpZ2hsaWdodC1jYXJkIGJsdWUiPgogICAgICAgICAgICA8bGFiZWw+8J+UtyDYqtmD2YTZgdipINin2YTYqtmI2LHZitivINmI2KfZhNiq2LHZg9mK2Kgg2YjYp9mE2YbZgtmEINmE2YTYstio2YjZhiAo2YUu2LcpPC9sYWJlbD4KICAgICAgICAgICAgPGRpdiBjbGFzcz0icmVzIiBpZD0iYjIwIj4wLjAwPC9kaXY+CiAgICAgICAgICA8L2Rpdj4KCiAgICAgICAgPC9kaXY+CiAgICAgIDwvZGl2PgogICAgPC9kaXY+CgogICAgICAgIDwhLS0gPT09PT09PT09PT09PT09PT09PT0g2LTYp9i02Kkg2KrZg9mE2YHYqSDZiNio2YrYuSDYp9mE2LTYsdin2YrYrSAyINiz2YUg2YggMyDYs9mFID09PT09PT09PT09PT09PT09PT09IC0tPgogICAgPGRpdiBjbGFzcz0ic2NyZWVuIiBpZD0ic2NyZWVuLW1hdGVyaWFscyI+CiAgICAgIDxkaXYgY2xhc3M9InNjcmVlbi10b3AiPgogICAgICAgIDxidXR0b24gY2xhc3M9ImJhY2stYnRuIiBvbmNsaWNrPSJvcGVuU2NyZWVuKCdob21lJykiPuKGkiDYp9mE2LHYptmK2LPZitipPC9idXR0b24+CiAgICAgICAgPHNwYW4gY2xhc3M9InNjcmVlbi1oZWFkaW5nIj7wn6qoINiq2YPZhNmB2Kkg2YjYqNmK2Lkg2KfZhNi02LHYp9mK2K0gMiDYs9mFINmIIDMg2LPZhTwvc3Bhbj4KICAgICAgPC9kaXY+CgogICAgICA8IS0tINmF2LXYp9ix2YrZgSDYp9mE2KrZgti32YrYuSDZiNin2YTYtNit2YYg2KfZhNmF2LTYqtix2YPYqSAtLT4KICAgICAgPGRpdiBjbGFzcz0icGFuZWwgaW5wdXRzLXBhbmVsIj4KICAgICAgICA8ZGl2IGNsYXNzPSJwYW5lbC1oZWFkIj4KICAgICAgICAgIDxzcGFuPuKame+4jyDZhdi12KfYsdmK2YEg2KfZhNiq2YLYt9mK2Lkg2YjYp9mE2YbZgtmEINmE2YTZiNix2LTYqTwvc3Bhbj4KICAgICAgICAgIDxzcGFuPtmF2LTYqtix2YM8L3NwYW4+CiAgICAgICAgPC9kaXY+CiAgICAgICAgPGRpdiBjbGFzcz0icGFuZWwtYm9keSI+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJmaWVsZC1yb3ciPgogICAgICAgICAgICA8bGFiZWwgZm9yPSJtX2I2Ij7YqtmD2YTZgdipINiq2YLYt9mK2Lkg2KfZhNi02LHYp9mK2K0g2KjYp9mE2YjYsdi02KkgKNmE2YTZhdiq2LEg2KfZhNmF2LHYqNi5KTwvbGFiZWw+CiAgICAgICAgICAgIDxpbnB1dCB0eXBlPSJudW1iZXIiIGNsYXNzPSJpbnAiIGlkPSJtX2I2IiBzdGVwPSJhbnkiIGRhdGEtc3luYz0iYjYiIC8+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImZpZWxkLXJvdyI+CiAgICAgICAgICAgIDxsYWJlbCBmb3I9Im1fYjciPtmF2LXYp9ix2YrZgSDZhtmC2YQg2KfZhNmG2YLZhNipINmI2KfYtdmEINmE2YTZiNix2LTYqSAo2KzZhtmK2YcpPC9sYWJlbD4KICAgICAgICAgICAgPGlucHV0IHR5cGU9Im51bWJlciIgY2xhc3M9ImlucCIgaWQ9Im1fYjciIHN0ZXA9ImFueSIgZGF0YS1zeW5jPSJiNyIgLz4KICAgICAgICAgIDwvZGl2PgogICAgICAgIDwvZGl2PgogICAgICA8L2Rpdj4KCiAgICAgIDwhLS0g2LTYsdin2YrYrSAzINiz2YUgLS0+CiAgICAgIDxkaXYgY2xhc3M9InBhbmVsIGlucHV0cy1wYW5lbCI+CiAgICAgICAgPGRpdiBjbGFzcz0icGFuZWwtaGVhZCI+CiAgICAgICAgICA8c3Bhbj7wn6exINi02LHYp9mK2K0gMyDYs9mFICjYp9mE2KrZg9mE2YHYqSDZiNin2YTYqNmK2LkpPC9zcGFuPgogICAgICAgICAgPHNwYW4+2YXYqtixINmF2LHYqNi5PC9zcGFuPgogICAgICAgIDwvZGl2PgogICAgICAgIDxkaXYgY2xhc3M9InBhbmVsLWJvZHkiPgogICAgICAgICAgPGRpdiBjbGFzcz0iZ3JvdXAtbGFiZWwiPtmF2K/YrtmE2KfYqiDYtNix2KfZititIDMg2LPZhTwvZGl2PgogICAgICAgICAgPGRpdiBjbGFzcz0iZmllbGQtcm93Ij4KICAgICAgICAgICAgPGxhYmVsIGZvcj0ibV9iNCI+2LPYudixINmF2KrYsSDYp9mE2K7Yp9mFIDMg2LPZhSAo2YHYp9iq2YjYsdipKTwvbGFiZWw+CiAgICAgICAgICAgIDxpbnB1dCB0eXBlPSJudW1iZXIiIGNsYXNzPSJpbnAiIGlkPSJtX2I0IiBzdGVwPSJhbnkiIGRhdGEtc3luYz0iYjQiIC8+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImZpZWxkLXJvdyI+CiAgICAgICAgICAgIDxsYWJlbCBmb3I9Im1fYjgiPtit2YXZiNmE2Kkg2LPZitin2LHYqSAzINiz2YUg2YHZiiDYp9mE2YbZgtmE2KkgKNmFwrIpPC9sYWJlbD4KICAgICAgICAgICAgPGlucHV0IHR5cGU9Im51bWJlciIgY2xhc3M9ImlucCIgaWQ9Im1fYjgiIHN0ZXA9ImFueSIgZGF0YS1zeW5jPSJiOCIgLz4KICAgICAgICAgIDwvZGl2PgogICAgICAgICAgPGRpdiBjbGFzcz0iZmllbGQtcm93Ij4KICAgICAgICAgICAgPGxhYmVsIGZvcj0ibV9lMTIiPtin2YTZg9mF2YrYqSDYp9mE2YXYt9mE2YjYqNipIDMg2LPZhSDYtNix2KfZititICjZhcKyKTwvbGFiZWw+CiAgICAgICAgICAgIDxpbnB1dCB0eXBlPSJudW1iZXIiIGNsYXNzPSJpbnAiIGlkPSJtX2UxMiIgc3RlcD0iYW55IiBkYXRhLXN5bmM9ImUxMiIgLz4KICAgICAgICAgIDwvZGl2PgogICAgICAgICAgPGRpdiBjbGFzcz0iZmllbGQtcm93Ij4KICAgICAgICAgICAgPGxhYmVsIGZvcj0ibV9lMTQiPtiz2LnYsSDYp9mE2KfYqtmB2KfZgiDZhdi5INin2YTYstio2YjZhiAzINiz2YUg2LTYsdin2YrYrTwvbGFiZWw+CiAgICAgICAgICAgIDxpbnB1dCB0eXBlPSJudW1iZXIiIGNsYXNzPSJpbnAiIGlkPSJtX2UxNCIgc3RlcD0iYW55IiBkYXRhLXN5bmM9ImUxNCIgLz4KICAgICAgICAgIDwvZGl2PgoKICAgICAgICAgIDxkaXYgY2xhc3M9Imdyb3VwLWxhYmVsIj7YqtmB2LXZitmEINiq2YPZhNmB2Kkg2YjZhdmD2LPYqCDYtNix2KfZititIDMg2LPZhTwvZGl2PgogICAgICAgICAgPGRpdiBjbGFzcz0iZmllbGQtcm93Ij4KICAgICAgICAgICAgPGxhYmVsPtmG2LXZitioINin2YTZhdiq2LEg2YXZhiDYp9mE2YbZgtmEINmE2YTZiNix2LTYqSAoMyDYs9mFKTwvbGFiZWw+CiAgICAgICAgICAgIDxkaXYgY2xhc3M9InJlcyIgaWQ9Im1fc2hpcDMiPjAuMDA8L2Rpdj4KICAgICAgICAgIDwvZGl2PgogICAgICAgICAgPGRpdiBjbGFzcz0iZmllbGQtcm93Ij4KICAgICAgICAgICAgPGxhYmVsPtiq2YPZhNmB2Kkg2KfZhNmF2KrYsSDYqNiv2YjZhiDYqtmC2LfZiti5ICjYrtin2YUgKyDZhtmC2YQpPC9sYWJlbD4KICAgICAgICAgICAgPGRpdiBjbGFzcz0icmVzIiBpZD0ibV9iMjMiPjAuMDA8L2Rpdj4KICAgICAgICAgIDwvZGl2PgogICAgICAgICAgPGRpdiBjbGFzcz0iaGlnaGxpZ2h0LWNhcmQgZ3JlZW4iPgogICAgICAgICAgICA8bGFiZWw+4pyFINiq2YPZhNmB2Kkg2KfZhNmF2KrYsSDYp9mE2YHYudmE2Yog2LTYsdin2YrYrSAzINiz2YUgKNi02KfZhdmEINin2YTYqtmC2LfZiti5INmI2KfZhNmG2YLZhCk8L2xhYmVsPgogICAgICAgICAgICA8ZGl2IGNsYXNzPSJyZXMiIGlkPSJtX2IxNSI+MC4wMDwvZGl2PgogICAgICAgICAgPC9kaXY+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJmaWVsZC1yb3ciPgogICAgICAgICAgICA8bGFiZWw+2KXYrNmF2KfZhNmKINiq2YPZhNmB2Kkg2KfZhNmD2YXZitipINin2YTZhdi32YTZiNio2KkgKDMg2LPZhSk8L2xhYmVsPgogICAgICAgICAgICA8ZGl2IGNsYXNzPSJyZXMiIGlkPSJtX3RvdGNvc3QzIj4wLjAwPC9kaXY+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImhpZ2hsaWdodC1jYXJkIGFtYmVyIj4KICAgICAgICAgICAgPGxhYmVsPtin2YTYs9i52LEg2KfZhNmF2YLYqtix2K0g2YTYqNmK2LkgMyDYs9mFINi02LHYp9mK2K0gKCsxMCUpPC9sYWJlbD4KICAgICAgICAgICAgPGRpdiBjbGFzcz0icmVzIiBpZD0ibV9lMTMiPjAuMDA8L2Rpdj4KICAgICAgICAgIDwvZGl2PgogICAgICAgICAgPGRpdiBjbGFzcz0iaGlnaGxpZ2h0LWNhcmQgYmx1ZSI+CiAgICAgICAgICAgIDxsYWJlbD7wn5KwINil2KzZhdin2YTZiiDZhdmD2LPYqCDYt9mE2KjZitipIDMg2LPZhSDYtNix2KfZititPC9sYWJlbD4KICAgICAgICAgICAgPGRpdiBjbGFzcz0icmVzIiBpZD0ibV9lMTUiPjAuMDA8L2Rpdj4KICAgICAgICAgIDwvZGl2PgogICAgICAgIDwvZGl2PgogICAgICA8L2Rpdj4KCiAgICAgIDwhLS0g2LTYsdin2YrYrSAyINiz2YUgLS0+CiAgICAgIDxkaXYgY2xhc3M9InBhbmVsIHJlc3VsdHMtcGFuZWwiPgogICAgICAgIDxkaXYgY2xhc3M9InBhbmVsLWhlYWQiPgogICAgICAgICAgPHNwYW4+8J+TkCDYtNix2KfZititIDIg2LPZhSAo2KfZhNiq2YPZhNmB2Kkg2YjYp9mE2KjZiti5KTwvc3Bhbj4KICAgICAgICAgIDxzcGFuPtmF2KrYsSDZhdix2KjYuTwvc3Bhbj4KICAgICAgICA8L2Rpdj4KICAgICAgICA8ZGl2IGNsYXNzPSJwYW5lbC1ib2R5Ij4KICAgICAgICAgIDxkaXYgY2xhc3M9Imdyb3VwLWxhYmVsIj7Zhdiv2K7ZhNin2Kog2LTYsdin2YrYrSAyINiz2YU8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImZpZWxkLXJvdyI+CiAgICAgICAgICAgIDxsYWJlbCBmb3I9Im1fYjUiPtiz2LnYsSDZhdiq2LEg2KfZhNiu2KfZhSAyINiz2YUgKNmB2KfYqtmI2LHYqSk8L2xhYmVsPgogICAgICAgICAgICA8aW5wdXQgdHlwZT0ibnVtYmVyIiBjbGFzcz0iaW5wIiBpZD0ibV9iNSIgc3RlcD0iYW55IiBkYXRhLXN5bmM9ImI1IiAvPgogICAgICAgICAgPC9kaXY+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJmaWVsZC1yb3ciPgogICAgICAgICAgICA8bGFiZWwgZm9yPSJtX2I5Ij7YrdmF2YjZhNipINiz2YrYp9ix2KkgMiDYs9mFINmB2Yog2KfZhNmG2YLZhNipICjZhcKyKTwvbGFiZWw+CiAgICAgICAgICAgIDxpbnB1dCB0eXBlPSJudW1iZXIiIGNsYXNzPSJpbnAiIGlkPSJtX2I5IiBzdGVwPSJhbnkiIGRhdGEtc3luYz0iYjkiIC8+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImZpZWxkLXJvdyI+CiAgICAgICAgICAgIDxsYWJlbCBmb3I9Im1fZTE2Ij7Yp9mE2YPZhdmK2Kkg2KfZhNmF2LfZhNmI2KjYqSAyINiz2YUg2LTYsdin2YrYrSAo2YXCsik8L2xhYmVsPgogICAgICAgICAgICA8aW5wdXQgdHlwZT0ibnVtYmVyIiBjbGFzcz0iaW5wIiBpZD0ibV9lMTYiIHN0ZXA9ImFueSIgZGF0YS1zeW5jPSJlMTYiIC8+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImZpZWxkLXJvdyI+CiAgICAgICAgICAgIDxsYWJlbCBmb3I9Im1fZTE4Ij7Ys9i52LEg2KfZhNin2KrZgdin2YIg2YXYuSDYp9mE2LLYqNmI2YYgMiDYs9mFINi02LHYp9mK2K08L2xhYmVsPgogICAgICAgICAgICA8aW5wdXQgdHlwZT0ibnVtYmVyIiBjbGFzcz0iaW5wIiBpZD0ibV9lMTgiIHN0ZXA9ImFueSIgZGF0YS1zeW5jPSJlMTgiIC8+CiAgICAgICAgICA8L2Rpdj4KCiAgICAgICAgICA8ZGl2IGNsYXNzPSJncm91cC1sYWJlbCI+2KrZgdi12YrZhCDYqtmD2YTZgdipINmI2YXZg9iz2Kgg2LTYsdin2YrYrSAyINiz2YU8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImZpZWxkLXJvdyI+CiAgICAgICAgICAgIDxsYWJlbD7Zhti12YrYqCDYp9mE2YXYqtixINmF2YYg2KfZhNmG2YLZhCDZhNmE2YjYsdi02KkgKDIg2LPZhSk8L2xhYmVsPgogICAgICAgICAgICA8ZGl2IGNsYXNzPSJyZXMiIGlkPSJtX3NoaXAyIj4wLjAwPC9kaXY+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImZpZWxkLXJvdyI+CiAgICAgICAgICAgIDxsYWJlbD7YqtmD2YTZgdipINin2YTZhdiq2LEg2KjYr9mI2YYg2KrZgti32YrYuSAo2K7Yp9mFICsg2YbZgtmEKTwvbGFiZWw+CiAgICAgICAgICAgIDxkaXYgY2xhc3M9InJlcyIgaWQ9Im1fYjI0Ij4wLjAwPC9kaXY+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImhpZ2hsaWdodC1jYXJkIGdyZWVuIj4KICAgICAgICAgICAgPGxhYmVsPuKchSDYqtmD2YTZgdipINin2YTZhdiq2LEg2KfZhNmB2LnZhNmKINi02LHYp9mK2K0gMiDYs9mFICjYtNin2YXZhCDYp9mE2KrZgti32YrYuSDZiNin2YTZhtmC2YQpPC9sYWJlbD4KICAgICAgICAgICAgPGRpdiBjbGFzcz0icmVzIiBpZD0ibV9iMTciPjAuMDA8L2Rpdj4KICAgICAgICAgIDwvZGl2PgogICAgICAgICAgPGRpdiBjbGFzcz0iZmllbGQtcm93Ij4KICAgICAgICAgICAgPGxhYmVsPtil2KzZhdin2YTZiiDYqtmD2YTZgdipINin2YTZg9mF2YrYqSDYp9mE2YXYt9mE2YjYqNipICgyINiz2YUpPC9sYWJlbD4KICAgICAgICAgICAgPGRpdiBjbGFzcz0icmVzIiBpZD0ibV90b3Rjb3N0MiI+MC4wMDwvZGl2PgogICAgICAgICAgPC9kaXY+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJoaWdobGlnaHQtY2FyZCBhbWJlciI+CiAgICAgICAgICAgIDxsYWJlbD7Yp9mE2LPYudixINin2YTZhdmC2KrYsditINmE2KjZiti5IDIg2LPZhSDYtNix2KfZititICgrMTAlKTwvbGFiZWw+CiAgICAgICAgICAgIDxkaXYgY2xhc3M9InJlcyIgaWQ9Im1fZTE3Ij4wLjAwPC9kaXY+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3M9ImhpZ2hsaWdodC1jYXJkIGJsdWUiPgogICAgICAgICAgICA8bGFiZWw+8J+SsCDYpdis2YXYp9mE2Yog2YXZg9iz2Kgg2LfZhNio2YrYqSAyINiz2YUg2LTYsdin2YrYrTwvbGFiZWw+CiAgICAgICAgICAgIDxkaXYgY2xhc3M9InJlcyIgaWQ9Im1fZTE5Ij4wLjAwPC9kaXY+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICA8L2Rpdj4KICAgICAgPC9kaXY+CiAgICA8L2Rpdj4KCiAgICAgICAgPCEtLSA9PT09PT09PT09PT09PT09PT09PSDYp9mE2LTYp9i02KkgMzog2KvYp9mE2KvYp9mLID09PT09PT09PT09PT09PT09PT09IC0tPgogICAgPGRpdiBjbGFzcz0ic2NyZWVuIiBpZD0ic2NyZWVuLXNlYzMiPgogICAgICA8ZGl2IGNsYXNzPSJzY3JlZW4tdG9wIj4KICAgICAgICA8YnV0dG9uIGNsYXNzPSJiYWNrLWJ0biIgb25jbGljaz0ib3BlblNjcmVlbignaG9tZScpIj7ihpIg2KfZhNix2KbZitiz2YrYqTwvYnV0dG9uPgogICAgICAgIDxzcGFuIGNsYXNzPSJzY3JlZW4taGVhZGluZyI+2KvYp9mE2KvYp9mLOiDYo9iz2LnYp9ixINin2YTYqNmK2LkgKDEwJSk8L3NwYW4+CiAgICAgIDwvZGl2PgoKICAgICAgPGRpdiBjbGFzcz0icGFuZWwgcmVzdWx0cy1wYW5lbCI+CiAgICAgICAgPGRpdiBjbGFzcz0icGFuZWwtaGVhZCI+CiAgICAgICAgICA8c3Bhbj7wn4+377iPINij2LPYudin2LEg2KfZhNio2YrYuSDYp9mE2LXYp9mB2YrYqTwvc3Bhbj4KICAgICAgICAgIDxzcGFuPtio2YbYs9io2KkgMTAlPC9zcGFuPgogICAgICAgIDwvZGl2PgogICAgICAgIDxkaXYgY2xhc3M9InBhbmVsLWJvZHkiPgoKICAgICAgICAgIDwhLS0gMS4g2LTYsdin2KbYrSAzINiz2YUgLS0+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJwcmljZS1pdGVtLWNhcmQgZmVhdHVyZWQiIHN0eWxlPSJtYXJnaW4tdG9wOjA7Ij4KICAgICAgICAgICAgPGRpdiBjbGFzcz0icGljLXRpdGxlIj4xLiDYtNix2KfYptitIDMg2LPZhSAo2YXCsik8L2Rpdj4KICAgICAgICAgICAgPGRpdiBjbGFzcz0icGljLWdyaWQiPgogICAgICAgICAgICAgIDxkaXYgY2xhc3M9InBpYy1jZWxsIHNlbGwiPgogICAgICAgICAgICAgICAgPHNwYW4gY2xhc3M9InBpYy1sYmwiPtiz2LnYsSDYp9mE2KjZiti5ICgrMTAlKTwvc3Bhbj4KICAgICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJwaWMtdmFsIiBpZD0iZDIzIj4wLjAwPC9zcGFuPgogICAgICAgICAgICAgIDwvZGl2PgogICAgICAgICAgICAgIDxkaXYgY2xhc3M9InBpYy1jZWxsIGVkaXQiPgogICAgICAgICAgICAgICAgPHNwYW4gY2xhc3M9InBpYy1sYmwiPti12KfZgdmKINmF2YPYs9ioICgxMCUgLyDZhcKyKTwvc3Bhbj4KICAgICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJwaWMtdmFsIiBpZD0icDIzIj4wLjAwPC9zcGFuPgogICAgICAgICAgICAgIDwvZGl2PgogICAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDwvZGl2PgoKICAgICAgICAgIDwhLS0gMi4g2LTYsdin2KbYrSAyINiz2YUgLS0+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJwcmljZS1pdGVtLWNhcmQiPgogICAgICAgICAgICA8ZGl2IGNsYXNzPSJwaWMtdGl0bGUiPjIuINi02LHYp9im2K0gMiDYs9mFICjZhcKyKTwvZGl2PgogICAgICAgICAgICA8ZGl2IGNsYXNzPSJwaWMtZ3JpZCI+CiAgICAgICAgICAgICAgPGRpdiBjbGFzcz0icGljLWNlbGwgc2VsbCI+CiAgICAgICAgICAgICAgICA8c3BhbiBjbGFzcz0icGljLWxibCI+2LPYudixINin2YTYqNmK2LkgKCsxMCUpPC9zcGFuPgogICAgICAgICAgICAgICAgPHNwYW4gY2xhc3M9InBpYy12YWwiIGlkPSJkMjQiPjAuMDA8L3NwYW4+CiAgICAgICAgICAgICAgPC9kaXY+CiAgICAgICAgICAgICAgPGRpdiBjbGFzcz0icGljLWNlbGwgZWRpdCI+CiAgICAgICAgICAgICAgICA8c3BhbiBjbGFzcz0icGljLWxibCI+2LXYp9mB2Yog2YXZg9iz2KggKDEwJSAvINmFwrIpPC9zcGFuPgogICAgICAgICAgICAgICAgPHNwYW4gY2xhc3M9InBpYy12YWwiIGlkPSJwMjQiPjAuMDA8L3NwYW4+CiAgICAgICAgICAgICAgPC9kaXY+CiAgICAgICAgICAgIDwvZGl2PgogICAgICAgICAgPC9kaXY+CgogICAgICAgICAgPCEtLSAzLiDYp9mE2K/YsdisINiq2YjYsdmK2K8g2YHZgti3IC0tPgogICAgICAgICAgPGRpdiBjbGFzcz0icHJpY2UtaXRlbS1jYXJkIj4KICAgICAgICAgICAgPGRpdiBjbGFzcz0icGljLXRpdGxlIj4zLiDYp9mE2K/YsdisINiq2YjYsdmK2K8g2YHZgti3ICjZhS7Ytyk8L2Rpdj4KICAgICAgICAgICAgPGRpdiBjbGFzcz0icGljLWdyaWQiPgogICAgICAgICAgICAgIDxkaXYgY2xhc3M9InBpYy1jZWxsIHNlbGwiPgogICAgICAgICAgICAgICAgPHNwYW4gY2xhc3M9InBpYy1sYmwiPtiz2LnYsSDYp9mE2KjZiti5ICgrMTAlKTwvc3Bhbj4KICAgICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJwaWMtdmFsIiBpZD0iZDI1Ij4wLjAwPC9zcGFuPgogICAgICAgICAgICAgIDwvZGl2PgogICAgICAgICAgICAgIDxkaXYgY2xhc3M9InBpYy1jZWxsIGVkaXQiPgogICAgICAgICAgICAgICAgPHNwYW4gY2xhc3M9InBpYy1sYmwiPti12KfZgdmKINmF2YPYs9ioICgxMCUgLyDZhS7Ytyk8L3NwYW4+CiAgICAgICAgICAgICAgICA8c3BhbiBjbGFzcz0icGljLXZhbCIgaWQ9InAyNSI+MC4wMDwvc3Bhbj4KICAgICAgICAgICAgICA8L2Rpdj4KICAgICAgICAgICAgPC9kaXY+CiAgICAgICAgICA8L2Rpdj4KCiAgICAgICAgICA8IS0tIDQuINin2YTYr9ix2Kwg2KrZiNix2YrYryArINiq2LHZg9mK2KggKyDZhtmC2YQgLS0+CiAgICAgICAgICA8ZGl2IGNsYXNzPSJwcmljZS1pdGVtLWNhcmQiPgogICAgICAgICAgICA8ZGl2IGNsYXNzPSJwaWMtdGl0bGUiPjQuINin2YTYr9ix2Kwg2KrZiNix2YrYryArINiq2LHZg9mK2KggKyDZhtmC2YQgKNmFLti3KTwvZGl2PgogICAgICAgICAgICA8ZGl2IGNsYXNzPSJwaWMtZ3JpZCI+CiAgICAgICAgICAgICAgPGRpdiBjbGFzcz0icGljLWNlbGwgc2VsbCI+CiAgICAgICAgICAgICAgICA8c3BhbiBjbGFzcz0icGljLWxibCI+2LPYudixINin2YTYqNmK2LkgKCsxMCUpPC9zcGFuPgogICAgICAgICAgICAgICAgPHNwYW4gY2xhc3M9InBpYy12YWwiIGlkPSJkMjYiPjAuMDA8L3NwYW4+CiAgICAgICAgICAgICAgPC9kaXY+CiAgICAgICAgICAgICAgPGRpdiBjbGFzcz0icGljLWNlbGwgZWRpdCI+CiAgICAgICAgICAgICAgICA8c3BhbiBjbGFzcz0icGljLWxibCI+2LXYp9mB2Yog2YXZg9iz2KggKDEwJSAvINmFLti3KTwvc3Bhbj4KICAgICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJwaWMtdmFsIiBpZD0icDI2Ij4wLjAwPC9zcGFuPgogICAgICAgICAgICAgIDwvZGl2PgogICAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDwvZGl2PgoKCgogICAgICAgIDwvZGl2PgogICAgICA8L2Rpdj4KICAgIDwvZGl2PgoKICA8L2Rpdj4KCiAgPCEtLSDYtNix2YrYtyDYp9mE2KrZhtmC2YQg2KfZhNiz2YHZhNmKIC0tPgogIDxuYXYgY2xhc3M9ImJvdHRvbS1uYXYiIHN0eWxlPSJncmlkLXRlbXBsYXRlLWNvbHVtbnM6IHJlcGVhdCgzLCAxZnIpOyI+CiAgICA8YnV0dG9uIGNsYXNzPSJibmF2LWJ0biBhY3RpdmUiIGlkPSJibmF2LWhvbWUiIG9uY2xpY2s9Im9wZW5TY3JlZW4oJ2hvbWUnKSI+CiAgICAgIDxzcGFuIGNsYXNzPSJpY28iPvCfj6A8L3NwYW4+CiAgICAgIDxzcGFuPtin2YTYsdim2YrYs9mK2Kk8L3NwYW4+CiAgICA8L2J1dHRvbj4KICAgIDxidXR0b24gY2xhc3M9ImJuYXYtYnRuIiBpZD0iYm5hdi1zZWMxIiBvbmNsaWNrPSJvcGVuU2NyZWVuKCdzZWMxJyk7IHNldFRpbWVvdXQoKCk9Pntjb25zdCBlbD1kb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnYjQnKTsgaWYoZWwpe2VsLmZvY3VzKCk7IGVsLnNlbGVjdCgpO319LCAxMjApOyI+CiAgICAgIDxzcGFuIGNsYXNzPSJpY28iPvCfp7E8L3NwYW4+CiAgICAgIDxzcGFuPtin2YTZiNix2LTYqTwvc3Bhbj4KICAgIDwvYnV0dG9uPgogICAgPGJ1dHRvbiBjbGFzcz0iYm5hdi1idG4iIGlkPSJibmF2LXNlYzMiIG9uY2xpY2s9Im9wZW5TY3JlZW4oJ3NlYzMnKSI+CiAgICAgIDxzcGFuIGNsYXNzPSJpY28iPvCfj7fvuI88L3NwYW4+CiAgICAgIDxzcGFuPtin2YTYqtiz2LnZitixPC9zcGFuPgogICAgPC9idXR0b24+CiAgPC9uYXY+CgogIDxzY3JpcHQ+CiAgICBjb25zdCBTVE9SQUdFX0tFWSA9ICJhd2xhZF90YWhhX2Rhc2hib2FyZF92MSI7CiAgICBjb25zdCBTQ0FMRV9LRVkgPSAiYXdsYWRfdGFoYV9mb250X3NjYWxlIjsKCiAgICBjb25zdCBERUZBVUxUUyA9IHsKICAgICAgYjQ6IDEzNTAsIGI1OiA5MTAsIGI2OiA3MCwgYjc6IDUwMDAsIGI4OiA5MCwgYjk6IDE0MCwKICAgICAgYjEwOiAwLjMsIGIxMTogMC4xNCwgYjEyOiAzNSwgZXh0cmFfd3NfY29zdDogMCwgYjEzOiA3LCB0aXBzOiAwLAogICAgICBlNDogMSwgZTU6IDYwMCwgZTg6IDY4MCwKICAgICAgZTEyOiA1MCwgZTE0OiA2NDAsIGUxNjogNTAsIGUxODogNTEwLAogICAgICBjMjM6IDEwLCBjMjQ6IDEwLCBjMjU6IDEwLCBjMjY6IDEwCiAgICB9OwoKICAgIGxldCBjdXJyZW50U2NhbGUgPSAxOwoKICAgIGZ1bmN0aW9uIGNoYW5nZUZvbnQoZGVsdGEpIHsKICAgICAgY3VycmVudFNjYWxlID0gTWF0aC5taW4oMS4zMiwgTWF0aC5tYXgoMC44OCwgKyhjdXJyZW50U2NhbGUgKyBkZWx0YSkudG9GaXhlZCgyKSkpOwogICAgICBkb2N1bWVudC5kb2N1bWVudEVsZW1lbnQuc3R5bGUuc2V0UHJvcGVydHkoIi0tc2NhbGUiLCBjdXJyZW50U2NhbGUpOwogICAgICB0cnkgeyBsb2NhbFN0b3JhZ2Uuc2V0SXRlbShTQ0FMRV9LRVksIGN1cnJlbnRTY2FsZSk7IH0gY2F0Y2ggKGUpIHt9CiAgICB9CgogICAgbGV0IHNlc3Npb25FbnRlcmVkQjQgPSBmYWxzZTsKICAgIGxldCBzZXNzaW9uRW50ZXJlZEI1ID0gZmFsc2U7CiAgICBsZXQgYXV0b0p1bXBUaW1lciA9IG51bGw7CgogICAgZnVuY3Rpb24gb3BlblNjcmVlbihuYW1lKSB7CiAgICAgIGlmIChhdXRvSnVtcFRpbWVyKSB7CiAgICAgICAgY2xlYXJUaW1lb3V0KGF1dG9KdW1wVGltZXIpOwogICAgICAgIGF1dG9KdW1wVGltZXIgPSBudWxsOwogICAgICB9CiAgICAgIGlmIChuYW1lID09PSAic2VjMSIpIHsKICAgICAgICBzZXNzaW9uRW50ZXJlZEI0ID0gZmFsc2U7CiAgICAgICAgc2Vzc2lvbkVudGVyZWRCNSA9IGZhbHNlOwogICAgICB9CiAgICAgIFsiaG9tZSIsICJzZWMxIiwgInNlYzMiLCAibWF0ZXJpYWxzIl0uZm9yRWFjaChzID0+IHsKICAgICAgICBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgic2NyZWVuLSIgKyBzKS5jbGFzc0xpc3QudG9nZ2xlKCJhY3RpdmUiLCBzID09PSBuYW1lKTsKICAgICAgICBjb25zdCBidG4gPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgiYm5hdi0iICsgcyk7CiAgICAgICAgaWYgKGJ0bikgYnRuLmNsYXNzTGlzdC50b2dnbGUoImFjdGl2ZSIsIHMgPT09IG5hbWUpOwogICAgICB9KTsKICAgICAgd2luZG93LnNjcm9sbFRvKHsgdG9wOiAwLCBiZWhhdmlvcjogInNtb290aCIgfSk7CiAgICAgIGlmIChuYW1lID09PSAiaG9tZSIpIHsKICAgICAgICBjb25zdCBzdHJpcCA9IGRvY3VtZW50LnF1ZXJ5U2VsZWN0b3IoIi5zdW1tYXJ5LXN0cmlwIik7CiAgICAgICAgaWYgKHN0cmlwKSB7CiAgICAgICAgICBzdHJpcC5jbGFzc0xpc3QucmVtb3ZlKCJwdWxzZSIpOwogICAgICAgICAgdm9pZCBzdHJpcC5vZmZzZXRXaWR0aDsKICAgICAgICAgIHN0cmlwLmNsYXNzTGlzdC5hZGQoInB1bHNlIik7CiAgICAgICAgfQogICAgICB9CiAgICB9CgogICAgZnVuY3Rpb24gYmluZEF1dG9KdW1wQjRCNSgpIHsKICAgICAgY29uc3QgYjRFbCA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCJiNCIpOwogICAgICBjb25zdCBiNUVsID0gZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImI1Iik7CiAgICAgIGNvbnN0IHRvZ2dsZUVsID0gZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImF1dG9KdW1wSG9tZSIpOwoKICAgICAgZnVuY3Rpb24gdHJpZ2dlckp1bXBUb0hvbWUoKSB7CiAgICAgICAgY29uc3Qgc2VjMUFjdGl2ZSA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCJzY3JlZW4tc2VjMSIpLmNsYXNzTGlzdC5jb250YWlucygiYWN0aXZlIik7CiAgICAgICAgaWYgKCFzZWMxQWN0aXZlIHx8ICh0b2dnbGVFbCAmJiAhdG9nZ2xlRWwuY2hlY2tlZCkpIHJldHVybjsKCiAgICAgICAgY29uc3QgdjQgPSBwYXJzZUZsb2F0KGI0RWwudmFsdWUpOwogICAgICAgIGNvbnN0IHY1ID0gcGFyc2VGbG9hdChiNUVsLnZhbHVlKTsKICAgICAgICBpZiAoIU51bWJlci5pc0Zpbml0ZSh2NCkgfHwgdjQgPD0gMCB8fCAhTnVtYmVyLmlzRmluaXRlKHY1KSB8fCB2NSA8PSAwKSByZXR1cm47CgogICAgICAgIGlmIChzZXNzaW9uRW50ZXJlZEI0ICYmIHNlc3Npb25FbnRlcmVkQjUpIHsKICAgICAgICAgIGNhbGN1bGF0ZSgpOwogICAgICAgICAgaWYgKGF1dG9KdW1wVGltZXIpIGNsZWFyVGltZW91dChhdXRvSnVtcFRpbWVyKTsKICAgICAgICAgIGF1dG9KdW1wVGltZXIgPSBzZXRUaW1lb3V0KCgpID0+IHsKICAgICAgICAgICAgc2Vzc2lvbkVudGVyZWRCNCA9IGZhbHNlOwogICAgICAgICAgICBzZXNzaW9uRW50ZXJlZEI1ID0gZmFsc2U7CiAgICAgICAgICAgIGlmIChkb2N1bWVudC5hY3RpdmVFbGVtZW50KSBkb2N1bWVudC5hY3RpdmVFbGVtZW50LmJsdXIoKTsKICAgICAgICAgICAgb3BlblNjcmVlbigiaG9tZSIpOwogICAgICAgICAgfSwgMzUwKTsKICAgICAgICB9CiAgICAgIH0KCiAgICAgIC8vINiq2YHYudmK2YQg2KfZhNiq2LnYr9mK2YQg2KjZhdis2LHYryDYp9mE2YPYqtin2KjYqSDYo9mIINin2YTYqti62YrZitixINij2Ygg2KfZhNiu2LHZiNisINmF2YYg2KfZhNiu2KfZhtipINij2Ygg2KfZhNi22LrYtyDYudmE2Ykg2KrZhS9FbnRlcgogICAgICBiNEVsLmFkZEV2ZW50TGlzdGVuZXIoImlucHV0IiwgKCkgPT4gewogICAgICAgIGNvbnN0IHYgPSBwYXJzZUZsb2F0KGI0RWwudmFsdWUpOwogICAgICAgIGlmIChOdW1iZXIuaXNGaW5pdGUodikgJiYgdiA+IDApIHNlc3Npb25FbnRlcmVkQjQgPSB0cnVlOwogICAgICB9KTsKICAgICAgYjVFbC5hZGRFdmVudExpc3RlbmVyKCJpbnB1dCIsICgpID0+IHsKICAgICAgICBjb25zdCB2ID0gcGFyc2VGbG9hdChiNUVsLnZhbHVlKTsKICAgICAgICBpZiAoTnVtYmVyLmlzRmluaXRlKHYpICYmIHYgPiAwKSBzZXNzaW9uRW50ZXJlZEI1ID0gdHJ1ZTsKICAgICAgfSk7CgogICAgICBiNEVsLmFkZEV2ZW50TGlzdGVuZXIoImNoYW5nZSIsICgpID0+IHsKICAgICAgICBjb25zdCB2ID0gcGFyc2VGbG9hdChiNEVsLnZhbHVlKTsKICAgICAgICBpZiAoTnVtYmVyLmlzRmluaXRlKHYpICYmIHYgPiAwKSBzZXNzaW9uRW50ZXJlZEI0ID0gdHJ1ZTsKICAgICAgICB0cmlnZ2VySnVtcFRvSG9tZSgpOwogICAgICB9KTsKICAgICAgYjVFbC5hZGRFdmVudExpc3RlbmVyKCJjaGFuZ2UiLCAoKSA9PiB7CiAgICAgICAgY29uc3QgdiA9IHBhcnNlRmxvYXQoYjVFbC52YWx1ZSk7CiAgICAgICAgaWYgKE51bWJlci5pc0Zpbml0ZSh2KSAmJiB2ID4gMCkgc2Vzc2lvbkVudGVyZWRCNSA9IHRydWU7CiAgICAgICAgdHJpZ2dlckp1bXBUb0hvbWUoKTsKICAgICAgfSk7CiAgICAgIGI1RWwuYWRkRXZlbnRMaXN0ZW5lcigiYmx1ciIsICgpID0+IHsKICAgICAgICB0cmlnZ2VySnVtcFRvSG9tZSgpOwogICAgICB9KTsKCiAgICAgIGI0RWwuYWRkRXZlbnRMaXN0ZW5lcigia2V5ZG93biIsIGUgPT4gewogICAgICAgIGlmIChlLmtleSA9PT0gIkVudGVyIiB8fCBlLmtleSA9PT0gIk5leHQiKSB7CiAgICAgICAgICBlLnByZXZlbnREZWZhdWx0KCk7CiAgICAgICAgICBjb25zdCB2ID0gcGFyc2VGbG9hdChiNEVsLnZhbHVlKTsKICAgICAgICAgIGlmIChOdW1iZXIuaXNGaW5pdGUodikgJiYgdiA+IDApIHNlc3Npb25FbnRlcmVkQjQgPSB0cnVlOwogICAgICAgICAgYjVFbC5mb2N1cygpOwogICAgICAgICAgYjVFbC5zZWxlY3QoKTsKICAgICAgICB9CiAgICAgIH0pOwogICAgICBiNUVsLmFkZEV2ZW50TGlzdGVuZXIoImtleWRvd24iLCBlID0+IHsKICAgICAgICBpZiAoZS5rZXkgPT09ICJFbnRlciIgfHwgZS5rZXkgPT09ICJEb25lIikgewogICAgICAgICAgZS5wcmV2ZW50RGVmYXVsdCgpOwogICAgICAgICAgY29uc3QgdiA9IHBhcnNlRmxvYXQoYjVFbC52YWx1ZSk7CiAgICAgICAgICBpZiAoTnVtYmVyLmlzRmluaXRlKHYpICYmIHYgPiAwKSBzZXNzaW9uRW50ZXJlZEI1ID0gdHJ1ZTsKICAgICAgICAgIGI1RWwuYmx1cigpOwogICAgICAgICAgdHJpZ2dlckp1bXBUb0hvbWUoKTsKICAgICAgICB9CiAgICAgIH0pOwogICAgfQoKICAgIGZ1bmN0aW9uIG51bShpZCkgewogICAgICBjb25zdCB2ID0gcGFyc2VGbG9hdChkb2N1bWVudC5nZXRFbGVtZW50QnlJZChpZCkudmFsdWUpOwogICAgICByZXR1cm4gTnVtYmVyLmlzRmluaXRlKHYpID8gdiA6IDA7CiAgICB9CgogICAgZnVuY3Rpb24gZm10KHZhbCkgewogICAgICByZXR1cm4gdmFsLnRvTG9jYWxlU3RyaW5nKCJlbi1VUyIsIHsKICAgICAgICBtaW5pbXVtRnJhY3Rpb25EaWdpdHM6IDIsCiAgICAgICAgbWF4aW11bUZyYWN0aW9uRGlnaXRzOiAyCiAgICAgIH0pOwogICAgfQoKICAgIGZ1bmN0aW9uIHNldE91dChpZCwgdmFsLCBmbGFnTmVnYXRpdmUgPSBmYWxzZSkgewogICAgICBjb25zdCBlbCA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKGlkKTsKICAgICAgaWYgKCFlbCkgcmV0dXJuOwogICAgICBlbC50ZXh0Q29udGVudCA9IGZtdCh2YWwpOwogICAgICBpZiAoZmxhZ05lZ2F0aXZlKSB7CiAgICAgICAgZWwuY2xhc3NMaXN0LnRvZ2dsZSgibmVnYXRpdmUiLCB2YWwgPCAwKTsKICAgICAgfQogICAgfQoKICAgIGZ1bmN0aW9uIGNhbGN1bGF0ZSgpIHsKICAgICAgY29uc3QgYjQgPSBudW0oImI0Iik7CiAgICAgIGNvbnN0IGI1ID0gbnVtKCJiNSIpOwogICAgICBjb25zdCBiNiA9IG51bSgiYjYiKTsKICAgICAgY29uc3QgYjcgPSBudW0oImI3Iik7CiAgICAgIGNvbnN0IGI4ID0gbnVtKCJiOCIpOwogICAgICBjb25zdCBiOSA9IG51bSgiYjkiKTsKICAgICAgY29uc3QgYjEwID0gbnVtKCJiMTAiKTsKICAgICAgY29uc3QgYjExID0gbnVtKCJiMTEiKTsKICAgICAgY29uc3QgYjEyID0gbnVtKCJiMTIiKTsKICAgICAgY29uc3QgYjEzID0gbnVtKCJiMTMiKTsKICAgICAgY29uc3QgdGlwcyA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCJ0aXBzIikgPyBudW0oInRpcHMiKSA6IDA7CiAgICAgIGNvbnN0IGI3VG90YWwgPSBiNyArIHRpcHM7CgogICAgICAvLyDYo9mI2YTYp9mLOiDZhdi52KfYr9mE2KfYqiDYp9mE2YjYsdi02KkKICAgICAgY29uc3QgYjE1ID0gYjggIT09IDAgPyBiNCArIGI2ICsgKGI3VG90YWwgLyBiOCkgOiAwOwogICAgICBjb25zdCBiMTYgPSBiMTUgKiBiMTA7CiAgICAgIGNvbnN0IGIxNyA9IGI5ICE9PSAwID8gYjUgKyBiNiArIChiN1RvdGFsIC8gYjkpIDogMDsKICAgICAgY29uc3QgYjE4ID0gYjE3ICogYjExOwogICAgICBjb25zdCBleHRyYVdzQ29zdCA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCJleHRyYV93c19jb3N0IikgPyBudW0oImV4dHJhX3dzX2Nvc3QiKSA6IDA7CiAgICAgIGNvbnN0IHN0YWlySW5zdGFsbFRvdGFsID0gYjEyICsgZXh0cmFXc0Nvc3Q7CiAgICAgIC8vINiq2YjYsdmK2K8g2YHZgti3ICjYqNiv2YjZhiDYqtix2YPZitioINmI2KjYr9mI2YYg2YbZgtmEINmE2YTYstio2YjZhikKICAgICAgY29uc3QgYjE5ID0gYjE2ICsgYjE4OwogICAgICAvLyDYqtmI2LHZitivICsg2KrYsdmD2YrYqCArINmG2YLZhCDZhNmE2LLYqNmI2YYg2YHZgti3CiAgICAgIGNvbnN0IGIyMCA9IGIxOSArIHN0YWlySW5zdGFsbFRvdGFsICsgYjEzOwogICAgICBzZXRPdXQoInJlc19zdGFpcl9pbnN0YWxsIiwgc3RhaXJJbnN0YWxsVG90YWwpOwoKICAgICAgc2V0T3V0KCJiMTUiLCBiMTUpOwogICAgICBzZXRPdXQoImIxNiIsIGIxNik7CiAgICAgIHNldE91dCgiYjE3IiwgYjE3KTsKICAgICAgc2V0T3V0KCJiMTgiLCBiMTgpOwogICAgICBzZXRPdXQoImIxOSIsIGIxOSk7CiAgICAgIHNldE91dCgiYjIwIiwgYjIwKTsKCiAgICAgIHNldE91dCgidGlja19iMTYiLCBiMTYpOwogICAgICBzZXRPdXQoInRpY2tfYjE2XzEwIiwgYjE2ICogMS4xMCk7CiAgICAgIHNldE91dCgidGlja19iMTZfMTVlZ3AiLCBiMTYgKyAxNSk7CiAgICAgIHNldE91dCgidGlja19iMTkiLCBiMTkpOwogICAgICBzZXRPdXQoInRpY2tfYjE5XzEwIiwgYjE5ICogMS4xMCk7CiAgICAgIHNldE91dCgidGlja19iMTlfMTVlZ3AiLCBiMTkgKyAxNSk7CgogICAgICAvLyDYrdiz2KfYqNin2Kog2YXZg9iz2Kgg2KfZhNiq2YjYsdmK2K8g2YjYp9mE2LTYsdin2YrYrSDYqNiv2YjZhiDYp9mE2KfYudiq2YXYp9ivINi52YTZiSDYtNin2LTYqSDYp9mE2LfZhNio2YrYqSDYp9mE2YXYrdiw2YjZgdipCiAgICAgIGNvbnN0IGU0ID0gZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImU0IikgPyBudW0oImU0IikgOiAxOwogICAgICBjb25zdCBlMTIgPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgiZTEyIikgPyBudW0oImUxMiIpIDogNTA7CiAgICAgIGNvbnN0IGUxNCA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCJlMTQiKSA/IG51bSgiZTE0IikgOiA2NDA7CiAgICAgIGNvbnN0IGUxNiA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCJlMTYiKSA/IG51bSgiZTE2IikgOiA1MDsKICAgICAgY29uc3QgZTE4ID0gZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImUxOCIpID8gbnVtKCJlMTgiKSA6IDUxMDsKICAgICAgY29uc3QgZTEzID0gYjE1ICogMS4xOwogICAgICBjb25zdCBlMTUgPSAoZTE0IC0gYjE1KSAqIGUxMjsKICAgICAgY29uc3QgZTE3ID0gYjE3ICogMS4xOwogICAgICBjb25zdCBlMTkgPSAoZTE4IC0gYjE3KSAqIGUxNjsKCgogICAgICBzZXRPdXQoImUxMyIsIGUxMyk7CiAgICAgIHNldE91dCgiZTE1IiwgZTE1LCB0cnVlKTsKICAgICAgc2V0T3V0KCJlMTciLCBlMTcpOwogICAgICBzZXRPdXQoImUxOSIsIGUxOSwgdHJ1ZSk7CgogICAgICAvLyDYqtit2K/ZitirINi02KfYtNipINiq2YPZhNmB2Kkg2YjYqNmK2Lkg2KfZhNi02LHYp9mK2K0gMiDYs9mFINmIIDMg2LPZhQogICAgICBjb25zdCBzaGlwMyA9IGI4ICE9PSAwID8gYjdUb3RhbCAvIGI4IDogMDsKICAgICAgY29uc3Qgc2hpcDIgPSBiOSAhPT0gMCA/IGI3VG90YWwgLyBiOSA6IDA7CiAgICAgIHNldE91dCgibV9zaGlwMyIsIHNoaXAzKTsKICAgICAgc2V0T3V0KCJtX3NoaXAyIiwgc2hpcDIpOwogICAgICBzZXRPdXQoIm1fYjIzIiwgYjQgKyBzaGlwMyk7CiAgICAgIHNldE91dCgibV9iMjQiLCBiNSArIHNoaXAyKTsKICAgICAgc2V0T3V0KCJtX2IxNSIsIGIxNSk7CiAgICAgIHNldE91dCgibV9iMTciLCBiMTcpOwogICAgICBzZXRPdXQoIm1fdG90Y29zdDMiLCBiMTUgKiBlMTIpOwogICAgICBzZXRPdXQoIm1fdG90Y29zdDIiLCBiMTcgKiBlMTYpOwogICAgICBzZXRPdXQoIm1fZTEzIiwgZTEzKTsKICAgICAgc2V0T3V0KCJtX2UxNSIsIGUxNSwgdHJ1ZSk7CiAgICAgIHNldE91dCgibV9lMTciLCBlMTcpOwogICAgICBzZXRPdXQoIm1fZTE5IiwgZTE5LCB0cnVlKTsKCiAgICAgIC8vINir2KfZhNir2KfZizog2YXYudin2K/ZhNin2Kog2KPYs9i52KfYsSDYp9mE2KjZiti5INin2YTYtdin2YHZitipINio2YbYs9io2KkgMTAlCiAgICAgIGNvbnN0IGIyMyA9IGI0ICsgKGI4ICE9PSAwID8gYjdUb3RhbCAvIGI4IDogMCk7CiAgICAgIGNvbnN0IGIyNCA9IGI1ICsgKGI5ICE9PSAwID8gYjdUb3RhbCAvIGI5IDogMCk7CiAgICAgIGNvbnN0IGIyNSA9IGIxOTsKICAgICAgY29uc3QgYjI2ID0gYjIwOwoKICAgICAgY29uc3QgZDIzID0gYjIzICogMS4xMDsKICAgICAgY29uc3QgZDI0ID0gYjI0ICogMS4xMDsKICAgICAgY29uc3QgZDI1ID0gYjI1ICogMS4xMDsKICAgICAgY29uc3QgZDI2ID0gYjI2ICogMS4xMDsKCiAgICAgIGNvbnN0IHAyMyA9IGQyMyAtIGIyMzsKICAgICAgY29uc3QgcDI0ID0gZDI0IC0gYjI0OwogICAgICBjb25zdCBwMjUgPSBkMjUgLSBiMjU7CiAgICAgIGNvbnN0IHAyNiA9IGQyNiAtIGIyNjsKICAgICAgY29uc3QgcFRvdGFsID0gcDIzICsgcDI0ICsgcDI1ICsgcDI2OwoKICAgICAgc2V0T3V0KCJkMjMiLCBkMjMpOwogICAgICBzZXRPdXQoImQyNCIsIGQyNCk7CiAgICAgIHNldE91dCgiZDI1IiwgZDI1KTsKICAgICAgc2V0T3V0KCJkMjYiLCBkMjYpOwogICAgICBzZXRPdXQoInAyMyIsIHAyMywgdHJ1ZSk7CiAgICAgIHNldE91dCgicDI0IiwgcDI0LCB0cnVlKTsKICAgICAgc2V0T3V0KCJwMjUiLCBwMjUsIHRydWUpOwogICAgICBzZXRPdXQoInAyNiIsIHAyNiwgdHJ1ZSk7CiAgICAgIHNldE91dCgicF90b3RhbCIsIHBUb3RhbCwgdHJ1ZSk7CiAgICAgIHNldE91dCgiaG9tZV9wMjMiLCBwMjMsIHRydWUpOwogICAgICBzZXRPdXQoImhvbWVfcDI0IiwgcDI0LCB0cnVlKTsKICAgICAgc2V0T3V0KCJob21lX3AyNSIsIHAyNSwgdHJ1ZSk7CiAgICAgIHNldE91dCgiaG9tZV9wMjYiLCBwMjYsIHRydWUpOwogICAgICBzZXRPdXQoImhvbWVfcF90b3RhbCIsIHBUb3RhbCwgdHJ1ZSk7CiAgICAgIHNldE91dCgicmVzX3N0YWlyc18xMCIsIGQyNSk7CiAgICAgIGNvbnN0IHNsYWJzRWwgPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgicmVzX3NsYWJzXzEwIik7CiAgICAgIGlmIChzbGFic0VsKSBzbGFic0VsLnRleHRDb250ZW50ID0gZm10KGQyMykgKyAiIC8gIiArIGZtdChkMjQpOwogICAgICBzZXRPdXQoInNlYzFfbGl2ZV9kMjMiLCBkMjMpOwogICAgICBzZXRPdXQoInNlYzFfbGl2ZV9kMjQiLCBkMjQpOwogICAgICBzZXRPdXQoInRpY2tfc2xhYjNfMTAiLCBkMjMpOwogICAgICBzZXRPdXQoInRpY2tfc2xhYjJfMTAiLCBkMjQpOwogICAgICBzZXRPdXQoInRpY2tfZDI2IiwgZDI2KTsKCiAgICAgIHNhdmVTdGF0ZSgpOwogICAgfQoKICAgIGZ1bmN0aW9uIHNhdmVTdGF0ZSgpIHsKICAgICAgY29uc3Qgc3RhdGUgPSB7fTsKICAgICAgT2JqZWN0LmtleXMoREVGQVVMVFMpLmZvckVhY2goaWQgPT4gewogICAgICAgIGNvbnN0IGVsID0gZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoaWQpOwogICAgICAgIGlmIChlbCkgc3RhdGVbaWRdID0gZWwudmFsdWU7CiAgICAgIH0pOwogICAgICB0cnkgewogICAgICAgIGxvY2FsU3RvcmFnZS5zZXRJdGVtKFNUT1JBR0VfS0VZLCBKU09OLnN0cmluZ2lmeShzdGF0ZSkpOwogICAgICB9IGNhdGNoIChlKSB7fQogICAgfQoKICAgIGZ1bmN0aW9uIGxvYWRTdGF0ZSgpIHsKICAgICAgdHJ5IHsKICAgICAgICBjb25zdCBzYXZlZFNjYWxlID0gcGFyc2VGbG9hdChsb2NhbFN0b3JhZ2UuZ2V0SXRlbShTQ0FMRV9LRVkpKTsKICAgICAgICBpZiAoTnVtYmVyLmlzRmluaXRlKHNhdmVkU2NhbGUpKSB7CiAgICAgICAgICBjdXJyZW50U2NhbGUgPSBzYXZlZFNjYWxlOwogICAgICAgICAgZG9jdW1lbnQuZG9jdW1lbnRFbGVtZW50LnN0eWxlLnNldFByb3BlcnR5KCItLXNjYWxlIiwgY3VycmVudFNjYWxlKTsKICAgICAgICB9CiAgICAgIH0gY2F0Y2ggKGUpIHt9CgogICAgICBsZXQgc2F2ZWQgPSBudWxsOwogICAgICB0cnkgewogICAgICAgIHNhdmVkID0gSlNPTi5wYXJzZShsb2NhbFN0b3JhZ2UuZ2V0SXRlbShTVE9SQUdFX0tFWSkpOwogICAgICB9IGNhdGNoIChlKSB7fQogICAgICBPYmplY3Qua2V5cyhERUZBVUxUUykuZm9yRWFjaChpZCA9PiB7CiAgICAgICAgY29uc3QgZWwgPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZChpZCk7CiAgICAgICAgaWYgKCFlbCkgcmV0dXJuOwogICAgICAgIGVsLnZhbHVlID0gc2F2ZWQgJiYgc2F2ZWRbaWRdICE9PSB1bmRlZmluZWQgPyBzYXZlZFtpZF0gOiBERUZBVUxUU1tpZF07CiAgICAgICAgZWwuYWRkRXZlbnRMaXN0ZW5lcigiaW5wdXQiLCBjYWxjdWxhdGUpOwogICAgICB9KTsKICAgIH0KCiAgICBmdW5jdGlvbiBiaW5kTWlycm9ycygpIHsKICAgICAgZG9jdW1lbnQucXVlcnlTZWxlY3RvckFsbCgiaW5wdXRbZGF0YS1zeW5jXSIpLmZvckVhY2gobWlycm9yID0+IHsKICAgICAgICBjb25zdCB0YXJnZXRFbCA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKG1pcnJvci5kYXRhc2V0LnN5bmMpOwogICAgICAgIGlmICghdGFyZ2V0RWwpIHJldHVybjsKICAgICAgICBtaXJyb3IudmFsdWUgPSB0YXJnZXRFbC52YWx1ZTsKICAgICAgICBtaXJyb3IuYWRkRXZlbnRMaXN0ZW5lcigiaW5wdXQiLCAoKSA9PiB7CiAgICAgICAgICB0YXJnZXRFbC52YWx1ZSA9IG1pcnJvci52YWx1ZTsKICAgICAgICAgIGNhbGN1bGF0ZSgpOwogICAgICAgIH0pOwogICAgICAgIHRhcmdldEVsLmFkZEV2ZW50TGlzdGVuZXIoImlucHV0IiwgKCkgPT4gewogICAgICAgICAgbWlycm9yLnZhbHVlID0gdGFyZ2V0RWwudmFsdWU7CiAgICAgICAgfSk7CiAgICAgIH0pOwogICAgfQoKICAgIGZ1bmN0aW9uIHN5bmNNaXJyb3JzRnJvbVRhcmdldHMoKSB7CiAgICAgIGRvY3VtZW50LnF1ZXJ5U2VsZWN0b3JBbGwoImlucHV0W2RhdGEtc3luY10iKS5mb3JFYWNoKG1pcnJvciA9PiB7CiAgICAgICAgY29uc3QgdGFyZ2V0RWwgPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZChtaXJyb3IuZGF0YXNldC5zeW5jKTsKICAgICAgICBpZiAodGFyZ2V0RWwpIG1pcnJvci52YWx1ZSA9IHRhcmdldEVsLnZhbHVlOwogICAgICB9KTsKICAgIH0KCiAgICBmdW5jdGlvbiByZXNldERlZmF1bHRzKCkgewogICAgICBPYmplY3Qua2V5cyhERUZBVUxUUykuZm9yRWFjaChpZCA9PiB7CiAgICAgICAgY29uc3QgZWwgPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZChpZCk7CiAgICAgICAgaWYgKGVsKSBlbC52YWx1ZSA9IERFRkFVTFRTW2lkXTsKICAgICAgfSk7CiAgICAgIHRyeSB7CiAgICAgICAgbG9jYWxTdG9yYWdlLnJlbW92ZUl0ZW0oU1RPUkFHRV9LRVkpOwogICAgICB9IGNhdGNoIChlKSB7fQogICAgICBzeW5jTWlycm9yc0Zyb21UYXJnZXRzKCk7CiAgICAgIGNhbGN1bGF0ZSgpOwogICAgfQoKICAgIGZ1bmN0aW9uIGJpbmRBdXRvSnVtcE1hdGVyaWFscygpIHsKICAgICAgY29uc3QgbTNQcmljZSA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCJtX2I0Iik7CiAgICAgIGNvbnN0IG0yUHJpY2UgPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgibV9iNSIpOwogICAgICBjb25zdCBtM1F0eSA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCJtX2UxMiIpOwogICAgICBjb25zdCBtMlF0eSA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCJtX2UxNiIpOwogICAgICBsZXQgZW50ZXJlZDMgPSBmYWxzZTsKICAgICAgbGV0IGVudGVyZWQyID0gZmFsc2U7CiAgICAgIGxldCBqdW1wVGltZXIgPSBudWxsOwoKICAgICAgZnVuY3Rpb24gY2hlY2sod2hpY2gsIGVsKSB7CiAgICAgICAgY29uc3QgYWN0aXZlID0gZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoInNjcmVlbi1tYXRlcmlhbHMiKS5jbGFzc0xpc3QuY29udGFpbnMoImFjdGl2ZSIpOwogICAgICAgIGNvbnN0IHRvZ2dsZUVsID0gZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImF1dG9KdW1wSG9tZSIpOwogICAgICAgIGlmICghYWN0aXZlIHx8ICh0b2dnbGVFbCAmJiAhdG9nZ2xlRWwuY2hlY2tlZCkpIHJldHVybjsKICAgICAgICBjb25zdCB2YWwgPSBwYXJzZUZsb2F0KGVsLnZhbHVlKTsKICAgICAgICBpZiAoIU51bWJlci5pc0Zpbml0ZSh2YWwpIHx8IHZhbCA8PSAwKSByZXR1cm47CiAgICAgICAgaWYgKHdoaWNoID09PSAzKSBlbnRlcmVkMyA9IHRydWU7CiAgICAgICAgaWYgKHdoaWNoID09PSAyKSBlbnRlcmVkMiA9IHRydWU7CiAgICAgICAgaWYgKGVudGVyZWQzICYmIGVudGVyZWQyKSB7CiAgICAgICAgICBjYWxjdWxhdGUoKTsKICAgICAgICAgIGlmIChqdW1wVGltZXIpIGNsZWFyVGltZW91dChqdW1wVGltZXIpOwogICAgICAgICAganVtcFRpbWVyID0gc2V0VGltZW91dCgoKSA9PiB7CiAgICAgICAgICAgIGVudGVyZWQzID0gZmFsc2U7CiAgICAgICAgICAgIGVudGVyZWQyID0gZmFsc2U7CiAgICAgICAgICAgIG9wZW5TY3JlZW4oImhvbWUiKTsKICAgICAgICAgIH0sIDMwMCk7CiAgICAgICAgfQogICAgICB9CgogICAgICBbCiAgICAgICAgWzMsIG0zUHJpY2VdLCBbMiwgbTJQcmljZV0sCiAgICAgICAgWzMsIG0zUXR5XSwgWzIsIG0yUXR5XQogICAgICBdLmZvckVhY2goKFt3LCBlbF0pID0+IHsKICAgICAgICBpZiAoIWVsKSByZXR1cm47CiAgICAgICAgZWwuYWRkRXZlbnRMaXN0ZW5lcigiY2hhbmdlIiwgKCkgPT4gY2hlY2sodywgZWwpKTsKICAgICAgICBlbC5hZGRFdmVudExpc3RlbmVyKCJrZXlkb3duIiwgZSA9PiB7CiAgICAgICAgICBpZiAoZS5rZXkgPT09ICJFbnRlciIpIHsKICAgICAgICAgICAgY2hlY2sodywgZWwpOwogICAgICAgICAgICBlbC5ibHVyKCk7CiAgICAgICAgICB9CiAgICAgICAgfSk7CiAgICAgIH0pOwogICAgfQoKICAgIC8vINmF2YbYuSDYp9mG2LfZgdin2KEg2KfZhNi02KfYtNipINij2KvZhtin2KEg2YHYqtitINin2YTYqNix2YbYp9mF2KwgKFdha2UgTG9jayBBUEkgKyDYp9it2KrZitin2LfZiiDYtdmI2KrZiiDYtdin2YXYqiDYudmG2K8g2KfZhNit2KfYrNipKQogICAgbGV0IHNjcmVlbldha2VMb2NrID0gbnVsbDsKICAgIGxldCB3YWtlTG9ja0FybWVkID0gZmFsc2U7CgogICAgYXN5bmMgZnVuY3Rpb24gcmVxdWVzdFNjcmVlbldha2VMb2NrKCkgewogICAgICBpZiAoZG9jdW1lbnQudmlzaWJpbGl0eVN0YXRlICE9PSAidmlzaWJsZSIpIHJldHVybjsKICAgICAgaWYgKCEoIndha2VMb2NrIiBpbiBuYXZpZ2F0b3IpIHx8ICFuYXZpZ2F0b3Iud2FrZUxvY2sgfHwgdHlwZW9mIG5hdmlnYXRvci53YWtlTG9jay5yZXF1ZXN0ICE9PSAiZnVuY3Rpb24iKSB7CiAgICAgICAgcmV0dXJuOwogICAgICB9CiAgICAgIHRyeSB7CiAgICAgICAgaWYgKHNjcmVlbldha2VMb2NrICYmICFzY3JlZW5XYWtlTG9jay5yZWxlYXNlZCkgcmV0dXJuOwogICAgICAgIHNjcmVlbldha2VMb2NrID0gYXdhaXQgbmF2aWdhdG9yLndha2VMb2NrLnJlcXVlc3QoInNjcmVlbiIpOwogICAgICAgIHNjcmVlbldha2VMb2NrLmFkZEV2ZW50TGlzdGVuZXIoInJlbGVhc2UiLCAoKSA9PiB7CiAgICAgICAgICBzY3JlZW5XYWtlTG9jayA9IG51bGw7CiAgICAgICAgfSk7CiAgICAgIH0gY2F0Y2ggKGVycikgewogICAgICAgIC8vINmC2K8g2YrYqti32YTYqCDYqtmB2KfYudmEINmF2LPYqtiu2K/ZhSDYo9mIIEhUVFBTL9mF2YTZgSDZhdit2YTZiiDZhdiv2LnZiNmFCiAgICAgIH0KICAgIH0KCiAgICBmdW5jdGlvbiBhcm1XYWtlTG9ja0xpc3RlbmVycygpIHsKICAgICAgaWYgKHdha2VMb2NrQXJtZWQpIHJldHVybjsKICAgICAgd2FrZUxvY2tBcm1lZCA9IHRydWU7CiAgICAgIGNvbnN0IHRyaWdnZXIgPSAoKSA9PiB7IHJlcXVlc3RTY3JlZW5XYWtlTG9jaygpOyB9OwogICAgICBkb2N1bWVudC5hZGRFdmVudExpc3RlbmVyKCJwb2ludGVyZG93biIsIHRyaWdnZXIsIHsgcGFzc2l2ZTogdHJ1ZSB9KTsKICAgICAgZG9jdW1lbnQuYWRkRXZlbnRMaXN0ZW5lcigia2V5ZG93biIsIHRyaWdnZXIsIHsgcGFzc2l2ZTogdHJ1ZSB9KTsKICAgICAgZG9jdW1lbnQuYWRkRXZlbnRMaXN0ZW5lcigidmlzaWJpbGl0eWNoYW5nZSIsICgpID0+IHsKICAgICAgICBpZiAoZG9jdW1lbnQudmlzaWJpbGl0eVN0YXRlID09PSAidmlzaWJsZSIpIHsKICAgICAgICAgIHJlcXVlc3RTY3JlZW5XYWtlTG9jaygpOwogICAgICAgIH0KICAgICAgfSk7CiAgICB9CgogICAgYXJtV2FrZUxvY2tMaXN0ZW5lcnMoKTsKICAgIHJlcXVlc3RTY3JlZW5XYWtlTG9jaygpOwogICAgbG9hZFN0YXRlKCk7CiAgICBiaW5kTWlycm9ycygpOwogICAgYmluZEF1dG9KdW1wQjRCNSgpOwogICAgYmluZEF1dG9KdW1wTWF0ZXJpYWxzKCk7CiAgICBjYWxjdWxhdGUoKTsKICA8L3NjcmlwdD4KCiAgPCEtLSDZhtin2YHYsNipINin2YTYqti12K/ZitixINmI2KfZhNmF2LTYp9ix2YPYqSAtLT4KICA8ZGl2IGNsYXNzPSJleHBvcnQtYmFja2Ryb3AiIGlkPSJleHBvcnRCYWNrZHJvcCIgb25jbGljaz0iaWYoZXZlbnQudGFyZ2V0PT09dGhpcykgY2xvc2VFeHBvcnRTaGVldCgpIj4KICAgIDxkaXYgY2xhc3M9ImV4cG9ydC1zaGVldCI+CiAgICAgIDxkaXYgY2xhc3M9ImV4cG9ydC1oZWFkIj4KICAgICAgICA8aDMgY2xhc3M9ImV4cG9ydC10aXRsZSI+8J+TpCDYqti12K/ZitixINmI2YXYtNin2LHZg9ipINmD2LTZgSDYp9mE2K3Ys9in2Kg8L2gzPgogICAgICAgIDxidXR0b24gY2xhc3M9ImV4cG9ydC1jbG9zZSIgb25jbGljaz0iY2xvc2VFeHBvcnRTaGVldCgpIj7Ypdi62YTYp9mCIOKclTwvYnV0dG9uPgogICAgICA8L2Rpdj4KICAgICAgPGRpdiBjbGFzcz0iZXhwb3J0LWFjdGlvbnMiPgogICAgICAgIDxidXR0b24gY2xhc3M9ImV4cC1idG4gd2EiIG9uY2xpY2s9InNoYXJlUmVwb3J0V2hhdHNBcHAoKSI+8J+TsiDYpdix2LPYp9mEINin2YTYtdmI2LHYqSDZhdio2KfYtNix2Kkg2YTZhNmI2KfYqtiz2KfYqDwvYnV0dG9uPgogICAgICAgIDxidXR0b24gY2xhc3M9ImV4cC1idG4gZ3JlZW4iIG9uY2xpY2s9ImRvd25sb2FkUmVwb3J0SW1hZ2UoKSI+8J+WvO+4jyDYrdmB2Lgg2LXZiNix2KkgUE5HPC9idXR0b24+CiAgICAgICAgPGJ1dHRvbiBjbGFzcz0iZXhwLWJ0biBibHVlIiBvbmNsaWNrPSJ3aW5kb3cucHJpbnQoKSI+8J+ThCDYt9io2KfYudipIC8g2K3Zgdi4IFBERjwvYnV0dG9uPgogICAgICA8L2Rpdj4KICAgICAgPGRpdiBjbGFzcz0iZXhwb3J0LXByZXZpZXctd3JhcCI+CiAgICAgICAgPGltZyBpZD0icmVwb3J0UHJldmlld0ltZyIgYWx0PSLZhdi52KfZitmG2Kkg2KrZgtix2YrYsSDZhdi52LHYtiDYo9mI2YTYp9ivINi32YciIC8+CiAgICAgIDwvZGl2PgogICAgICA8cCBjbGFzcz0iZXhwb3J0LW5vdGUiIGlkPSJleHBvcnRTdGF0dXNOb3RlIj7YqtmFINiq2KzZh9mK2LIg2LXZiNix2Kkg2KfZhNiq2YLYsdmK2LEg2KrZhNmC2KfYptmK2KfZiyDigJQg2KzYp9mH2LLYqSDZhNmE2YXYtNin2LHZg9ipINij2Ygg2KfZhNit2YHYuC48L3A+CiAgICA8L2Rpdj4KICA8L2Rpdj4KCiAgPHNjcmlwdD4KICAgIGxldCBsYXRlc3RSZXBvcnRCbG9iID0gbnVsbDsKICAgIGxldCBsYXRlc3RSZXBvcnREYXRhVXJsID0gIiI7CgogICAgZnVuY3Rpb24gYnVpbGRSZXBvcnRDYW52YXMoKSB7CiAgICAgIGNvbnN0IGIxNiA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCJ0aWNrX2IxNiIpLnRleHRDb250ZW50OwogICAgICBjb25zdCBiMTkgPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgidGlja19iMTkiKS50ZXh0Q29udGVudDsKICAgICAgY29uc3Qgc3AxMG0gPSAiMC4wMCI7CiAgICAgIGNvbnN0IHNwMTB0b3QgPSAiMC4wMCI7CiAgICAgIGNvbnN0IHNwMTBzZWxsID0gIjAuMDAiOwogICAgICBjb25zdCBzcDEwZWdwdG90ID0gIjAuMDAiOwogICAgICBjb25zdCBzcDEwZWdwc2VsbCA9ICIwLjAwIjsKICAgICAgY29uc3QgZTQgPSAoZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImU0IikgJiYgZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImU0IikudmFsdWUpIHx8ICIxIjsKICAgICAgY29uc3QgZTUgPSAoZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImU1IikgJiYgZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImU1IikudmFsdWUpIHx8ICIwIjsKICAgICAgY29uc3QgZTcgPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgiZTciKSA/IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCJlNyIpLnRleHRDb250ZW50IDogIjAuMDAiOwogICAgICBjb25zdCBlOCA9IChkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgiZTgiKSAmJiBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgiZTgiKS52YWx1ZSkgfHwgIjAiOwogICAgICBjb25zdCBlMTAgPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgiZTEwIikgPyBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgiZTEwIikudGV4dENvbnRlbnQgOiAiMC4wMCI7CiAgICAgIGNvbnN0IG1hdDMgPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgibWF0M19yZXEiKSA/IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCJtYXQzX3JlcSIpLnRleHRDb250ZW50IDogIjAuMDAiOwogICAgICBjb25zdCBtYXQyID0gZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoIm1hdDJfcmVxIikgPyBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgibWF0Ml9yZXEiKS50ZXh0Q29udGVudCA6ICIwLjAwIjsKICAgICAgY29uc3QgYjIwID0gZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImIyMCIpLnRleHRDb250ZW50OwoKICAgICAgY29uc3QgVyA9IDkwMDsKICAgICAgY29uc3QgSCA9IDExNDA7CiAgICAgIGNvbnN0IGNhbnZhcyA9IGRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoImNhbnZhcyIpOwogICAgICBjYW52YXMud2lkdGggPSBXOwogICAgICBjYW52YXMuaGVpZ2h0ID0gSDsKICAgICAgY29uc3QgY3R4ID0gY2FudmFzLmdldENvbnRleHQoIjJkIik7CgogICAgICAvLyDYrtmE2YHZitipCiAgICAgIGN0eC5maWxsU3R5bGUgPSAiI2YzZWZlNiI7CiAgICAgIGN0eC5maWxsUmVjdCgwLCAwLCBXLCBIKTsKCiAgICAgIC8vINil2LfYp9ixINiu2KfYsdis2YoKICAgICAgY3R4LmZpbGxTdHlsZSA9ICIjZmZmZmZmIjsKICAgICAgY3R4LnN0cm9rZVN0eWxlID0gIiNkOTc3MDYiOwogICAgICBjdHgubGluZVdpZHRoID0gNjsKICAgICAgcm91bmRSZWN0KGN0eCwgMjgsIDI4LCBXIC0gNTYsIEggLSA1NiwgMjQpOwogICAgICBjdHguZmlsbCgpOwogICAgICBjdHguc3Ryb2tlKCk7CgogICAgICAvLyDYsdij2LMg2KfZhNiq2YLYsdmK2LEKICAgICAgY3R4LmZpbGxTdHlsZSA9ICIjZmVmM2M3IjsKICAgICAgcm91bmRSZWN0KGN0eCwgMjgsIDI4LCBXIC0gNTYsIDEzMCwgMjQpOwogICAgICBjdHguZmlsbCgpOwoKICAgICAgY3R4LmRpcmVjdGlvbiA9ICJydGwiOwogICAgICBjdHgudGV4dEFsaWduID0gInJpZ2h0IjsKICAgICAgY3R4LmZpbGxTdHlsZSA9ICIjMTExODI3IjsKICAgICAgY3R4LmZvbnQgPSAiOTAwIDM4cHggVGFob21hLCBBcmlhbCwgc2Fucy1zZXJpZiI7CiAgICAgIGN0eC5maWxsVGV4dCgi2YXYudix2LYg2KPZiNmE2KfYryDYt9mHINmE2YTYsdiu2KfZhSDZiNin2YTYrNix2KfZhtmK2KoiLCBXIC0gNjQsIDg2KTsKCiAgICAgIGN0eC5maWxsU3R5bGUgPSAiIzc4MzUwZiI7CiAgICAgIGN0eC5mb250ID0gIjcwMCAyMnB4IFRhaG9tYSwgQXJpYWwsIHNhbnMtc2VyaWYiOwogICAgICBjb25zdCBub3dTdHIgPSBuZXcgRGF0ZSgpLnRvTG9jYWxlRGF0ZVN0cmluZygiYXItRUciLCB7IHllYXI6ICJudW1lcmljIiwgbW9udGg6ICJsb25nIiwgZGF5OiAibnVtZXJpYyIgfSk7CiAgICAgIGN0eC5maWxsVGV4dCgi2YPYtNmBINiq2YPZhNmB2Kkg2YjZhdmD2LPYqCDYp9mE2KrZiNix2YrYryDigJQgIiArIG5vd1N0ciwgVyAtIDY0LCAxMjgpOwoKICAgICAgY29uc3Qgcm93cyA9IFsKICAgICAgICB7IGxhYmVsOiAi2KrZg9mE2YHYqSDYp9mE2K/Ysdis2Kkg2KfZhNmG2KfZitmF2KkgKDMg2LPZhSAvINmFLti3KSIsIHZhbDogYjE2LCBiZzogIiNlY2ZkZjUiLCBib3JkZXI6ICIjMTBiOTgxIiB9LAogICAgICAgIHsgbGFiZWw6ICLYqtmD2YTZgdipINiq2YjYsdmK2K8g2KfZhNmF2KrYsSDYp9mE2LfZiNmE2Yog2YTZhNiv2LHYrCIsIHZhbDogYjE5LCBiZzogIiNmZWYzYzciLCBib3JkZXI6ICIjZjU5ZTBiIiB9LAogICAgICAgIHsgbGFiZWw6ICLYp9mE2KrZg9mE2YHYqSDYp9mE2LTYp9mF2YTYqSAo2KjYttin2LnYqSArINiq2LHZg9mK2KggKyDZhtmC2YQpIiwgdmFsOiBiMjAsIGJnOiAiI2VmZjZmZiIsIGJvcmRlcjogIiMzYjgyZjYiIH0sCiAgICAgICAgeyBsYWJlbDogIti52K/YryDYp9mE2KPZhdiq2KfYsSDYp9mE2YXYt9mE2YjYqNipINio2KfZhNi32YTYqNmK2KkiLCB2YWw6IGU0ICsgIiDZhS7YtyIsIGJnOiAiI2Y5ZmFmYiIsIGJvcmRlcjogIiM5Y2EzYWYiIH0sCiAgICAgICAgeyBsYWJlbDogItin2YTYrtin2YUg2KfZhNmF2LfZhNmI2KggKDMg2LPZhSAvIDIg2LPZhSDZhcKyKSIsIHZhbDogbWF0MyArICIgLyAiICsgbWF0MiwgYmc6ICIjZjlmYWZiIiwgYm9yZGVyOiAiIzljYTNhZiIgfSwKICAgICAgICB7IGxhYmVsOiAi2YXZg9iz2Kgg2KfZhNiq2YjYsdmK2K8gMTAlICjZhNmE2YXYqtixIC8g2KXYrNmF2KfZhNmKKSIsIHZhbDogc3AxMG0gKyAiIC8gIiArIHNwMTB0b3QsIGJnOiAiI2VjZmRmNSIsIGJvcmRlcjogIiMwNTk2NjkiIH0sCiAgICAgICAgeyBsYWJlbDogItiz2LnYsSDYp9mE2KjZiti5INin2YTZhdmC2KrYsditICjYqtmI2LHZitivICsgMTAlKSIsIHZhbDogc3AxMHNlbGwsIGJnOiAiI2QxZmFlNSIsIGJvcmRlcjogIiMwNTk2NjkiIH0sCiAgICAgICAgeyBsYWJlbDogItmF2YPYs9ioINin2YTYqtmI2LHZitivIDEwINis2YbZitmHL9mF2KrYsSAo2KXYrNmF2KfZhNmKKSIsIHZhbDogc3AxMGVncHRvdCwgYmc6ICIjZmRmNGZmIiwgYm9yZGVyOiAiI2MwMjZkMyIgfSwKICAgICAgICB7IGxhYmVsOiAi2LPYudixINin2YTYqNmK2Lkg2KfZhNmF2YLYqtix2K0gKNiq2YjYsdmK2K8gKyAxMCDYrNmG2YrZhykiLCB2YWw6IHNwMTBlZ3BzZWxsLCBiZzogIiNmZWYzYzciLCBib3JkZXI6ICIjZDk3NzA2IiB9LAogICAgICAgIHsgbGFiZWw6ICLYpdis2YXYp9mE2Yog2YXZg9iz2Kgg2KfZhNi32YTYqNmK2KkgKNiq2YjYsdmK2K8g2YHZgti3INio2LPYudixICIgKyBlNSArICIpIiwgdmFsOiBlNywgYmc6ICIjZmZmYmViIiwgYm9yZGVyOiAiI2Y1OWUwYiIgfSwKICAgICAgICB7IGxhYmVsOiAi2KXYrNmF2KfZhNmKINmF2YPYs9ioINin2YTYt9mE2KjZitipICjYtNin2YXZhCDYqNiz2LnYsSAiICsgZTggKyAiKSIsIHZhbDogZTEwLCBiZzogIiNkYmVhZmUiLCBib3JkZXI6ICIjMjU2M2ViIiB9CiAgICAgIF07CgogICAgICBsZXQgeSA9IDE5MjsKICAgICAgcm93cy5mb3JFYWNoKHIgPT4gewogICAgICAgIGN0eC5maWxsU3R5bGUgPSByLmJnOwogICAgICAgIGN0eC5zdHJva2VTdHlsZSA9IHIuYm9yZGVyOwogICAgICAgIGN0eC5saW5lV2lkdGggPSAyLjU7CiAgICAgICAgcm91bmRSZWN0KGN0eCwgNTYsIHksIFcgLSAxMTIsIDcyLCAxNCk7CiAgICAgICAgY3R4LmZpbGwoKTsKICAgICAgICBjdHguc3Ryb2tlKCk7CgogICAgICAgIGN0eC50ZXh0QWxpZ24gPSAicmlnaHQiOwogICAgICAgIGN0eC5maWxsU3R5bGUgPSAiIzExMTgyNyI7CiAgICAgICAgY3R4LmZvbnQgPSAiODAwIDI0cHggVGFob21hLCBBcmlhbCwgc2Fucy1zZXJpZiI7CiAgICAgICAgY3R4LmZpbGxUZXh0KHIubGFiZWwsIFcgLSA4MiwgeSArIDQ1KTsKCiAgICAgICAgY3R4LnRleHRBbGlnbiA9ICJsZWZ0IjsKICAgICAgICBjdHguZGlyZWN0aW9uID0gImx0ciI7CiAgICAgICAgY3R4LmZpbGxTdHlsZSA9ICIjMDY0ZTNiIjsKICAgICAgICBjdHguZm9udCA9ICI5MDAgMjVweCBUYWhvbWEsIEFyaWFsLCBzYW5zLXNlcmlmIjsKICAgICAgICBjdHguZmlsbFRleHQoU3RyaW5nKHIudmFsKSwgODIsIHkgKyA0Nik7CiAgICAgICAgY3R4LmRpcmVjdGlvbiA9ICJydGwiOwoKICAgICAgICB5ICs9IDg0OwogICAgICB9KTsKCiAgICAgIHJldHVybiBjYW52YXM7CiAgICB9CgogICAgZnVuY3Rpb24gcm91bmRSZWN0KGN0eCwgeCwgeSwgdywgaCwgcikgewogICAgICBjdHguYmVnaW5QYXRoKCk7CiAgICAgIGN0eC5tb3ZlVG8oeCArIHIsIHkpOwogICAgICBjdHguYXJjVG8oeCArIHcsIHksIHggKyB3LCB5ICsgaCwgcik7CiAgICAgIGN0eC5hcmNUbyh4ICsgdywgeSArIGgsIHgsIHkgKyBoLCByKTsKICAgICAgY3R4LmFyY1RvKHgsIHkgKyBoLCB4LCB5LCByKTsKICAgICAgY3R4LmFyY1RvKHgsIHksIHggKyB3LCB5LCByKTsKICAgICAgY3R4LmNsb3NlUGF0aCgpOwogICAgfQoKICAgIGZ1bmN0aW9uIG9wZW5FeHBvcnRTaGVldCgpIHsKICAgICAgY29uc3QgY2FudmFzID0gYnVpbGRSZXBvcnRDYW52YXMoKTsKICAgICAgbGF0ZXN0UmVwb3J0RGF0YVVybCA9IGNhbnZhcy50b0RhdGFVUkwoImltYWdlL3BuZyIpOwogICAgICBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgicmVwb3J0UHJldmlld0ltZyIpLnNyYyA9IGxhdGVzdFJlcG9ydERhdGFVcmw7CiAgICAgIGNhbnZhcy50b0Jsb2IoYmxvYiA9PiB7CiAgICAgICAgbGF0ZXN0UmVwb3J0QmxvYiA9IGJsb2I7CiAgICAgIH0sICJpbWFnZS9wbmciKTsKICAgICAgZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImV4cG9ydFN0YXR1c05vdGUiKS50ZXh0Q29udGVudCA9ICLYqtmFINiq2KzZh9mK2LIg2LXZiNix2Kkg2KfZhNiq2YLYsdmK2LEg2KrZhNmC2KfYptmK2KfZiyDigJQg2KzYp9mH2LLYqSDZhNmE2YXYtNin2LHZg9ipINij2Ygg2KfZhNit2YHYuC4iOwogICAgICBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgiZXhwb3J0QmFja2Ryb3AiKS5jbGFzc0xpc3QuYWRkKCJvcGVuIik7CiAgICB9CgogICAgZnVuY3Rpb24gY2xvc2VFeHBvcnRTaGVldCgpIHsKICAgICAgZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImV4cG9ydEJhY2tkcm9wIikuY2xhc3NMaXN0LnJlbW92ZSgib3BlbiIpOwogICAgfQoKICAgIGZ1bmN0aW9uIGRvd25sb2FkUmVwb3J0SW1hZ2UoKSB7CiAgICAgIGlmICghbGF0ZXN0UmVwb3J0RGF0YVVybCkgb3BlbkV4cG9ydFNoZWV0KCk7CiAgICAgIGNvbnN0IGEgPSBkb2N1bWVudC5jcmVhdGVFbGVtZW50KCJhIik7CiAgICAgIGEuaHJlZiA9IGxhdGVzdFJlcG9ydERhdGFVcmw7CiAgICAgIGEuZG93bmxvYWQgPSAi2KrZgtix2YrYsV/Zhdi52LHYtl/Yo9mI2YTYp9ivX9i32YcucG5nIjsKICAgICAgZG9jdW1lbnQuYm9keS5hcHBlbmRDaGlsZChhKTsKICAgICAgYS5jbGljaygpOwogICAgICBhLnJlbW92ZSgpOwogICAgICBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgiZXhwb3J0U3RhdHVzTm90ZSIpLnRleHRDb250ZW50ID0gItiq2YUg2K3Zgdi4INi12YjYsdipIFBORyDYudmE2Ykg2KzZh9in2LLZgy4iOwogICAgfQoKICAgIGFzeW5jIGZ1bmN0aW9uIHNoYXJlUmVwb3J0V2hhdHNBcHAoKSB7CiAgICAgIGNvbnN0IGNhbnZhcyA9IGJ1aWxkUmVwb3J0Q2FudmFzKCk7CiAgICAgIGNvbnN0IGJsb2IgPSBhd2FpdCBuZXcgUHJvbWlzZShyZXNvbHZlID0+IGNhbnZhcy50b0Jsb2IocmVzb2x2ZSwgImltYWdlL3BuZyIpKTsKICAgICAgY29uc3QgZmlsZSA9IG5ldyBGaWxlKFtibG9iXSwgItiq2YLYsdmK2LFf2YXYudix2LZf2KPZiNmE2KfYr1/Yt9mHLnBuZyIsIHsgdHlwZTogImltYWdlL3BuZyIgfSk7CiAgICAgIGNvbnN0IHN1bW1hcnlUZXh0ID0KICAgICAgICAi2YXYudix2LYg2KPZiNmE2KfYryDYt9mHINmE2YTYsdiu2KfZhSDZiNin2YTYrNix2KfZhtmK2KpcbiIgKwogICAgICAgICLYqtmD2YTZgdipINin2YTYr9ix2Kw6ICIgKyBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgidGlja19iMTkiKS50ZXh0Q29udGVudCArICJcbiIgKwogICAgICAgICLYtNix2KfZititIDMg2LPZhSAoKzEwJSk6ICIgKyBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgiZDIzIikudGV4dENvbnRlbnQgKyAiXG4iICsKICAgICAgICAi2LTYsdin2YrYrSAyINiz2YUgKCsxMCUpOiAiICsgZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImQyNCIpLnRleHRDb250ZW50OwoKICAgICAgaWYgKG5hdmlnYXRvci5jYW5TaGFyZSAmJiBuYXZpZ2F0b3IuY2FuU2hhcmUoeyBmaWxlczogW2ZpbGVdIH0pKSB7CiAgICAgICAgdHJ5IHsKICAgICAgICAgIGF3YWl0IG5hdmlnYXRvci5zaGFyZSh7CiAgICAgICAgICAgIHRpdGxlOiAi2KrZgtix2YrYsSDZhdi52LHYtiDYo9mI2YTYp9ivINi32YciLAogICAgICAgICAgICB0ZXh0OiBzdW1tYXJ5VGV4dCwKICAgICAgICAgICAgZmlsZXM6IFtmaWxlXQogICAgICAgICAgfSk7CiAgICAgICAgICBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgiZXhwb3J0U3RhdHVzTm90ZSIpLnRleHRDb250ZW50ID0gItiq2YUg2YHYqtitINmC2KfYptmF2Kkg2KfZhNmF2LTYp9ix2YPYqSDigJQg2KfYrtiq2LEg2YjYp9iq2LPYp9ioINmE2KXYsdiz2KfZhCDYp9mE2LXZiNix2KkuIjsKICAgICAgICAgIHJldHVybjsKICAgICAgICB9IGNhdGNoIChlcnIpIHsKICAgICAgICAgIGlmIChlcnIgJiYgZXJyLm5hbWUgPT09ICJBYm9ydEVycm9yIikgcmV0dXJuOwogICAgICAgIH0KICAgICAgfQoKICAgICAgLy8g2KfYrdiq2YrYp9i32Yo6INiq2K3ZhdmK2YQg2KfZhNi12YjYsdipINir2YUg2YHYqtitINmI2KfYqtiz2KfYqCDYqNin2YTZhti1CiAgICAgIGRvd25sb2FkUmVwb3J0SW1hZ2UoKTsKICAgICAgY29uc3Qgd2FVcmwgPSAiaHR0cHM6Ly93YS5tZS8/dGV4dD0iICsgZW5jb2RlVVJJQ29tcG9uZW50KHN1bW1hcnlUZXh0KTsKICAgICAgd2luZG93Lm9wZW4od2FVcmwsICJfYmxhbmsiKTsKICAgICAgZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImV4cG9ydFN0YXR1c05vdGUiKS50ZXh0Q29udGVudCA9ICLYqtmFINiq2K3ZhdmK2YQg2KfZhNi12YjYsdipINi52YTZiSDYrNmH2KfYstmDINmI2YHYqtitINmI2KfYqtiz2KfYqNibINij2LHZgdmCINin2YTYtdmI2LHYqSDZhdmGINin2YTZhdi52LHYti4iOwogICAgfQogIDwvc2NyaXB0Pgo8L2JvZHk+Cgo8L2h0bWw+Cg==</script>
 <script>
-(function () {
-  const open = () => [...document.querySelectorAll(".modal-backdrop.open")];
-  let leaving = false;
-  const guard = () => { if (!leaving && !(history.state && history.state.guard)) history.pushState({ guard: 1 }, ""); };
-  addEventListener("click", guard, true);
-  addEventListener("popstate", () => {
-    if (leaving) return;
-    const top = open().pop();
-    if (top) closeModal(top.id);
-    else if (!document.body.classList.contains("home")) document.body.classList.add("home");
-    else if (confirm("هل تريد الخروج من البرنامج؟")) { leaving = true; history.back(); setTimeout(() => (leaving = false), 1000); return; }
-    history.pushState({ guard: 1 }, "");
-  });
-
-  const KEY = "appPin";
-  const get = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
-  const hash = async (v) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("taha:" + v)))].map((b) => b.toString(16).padStart(2, "0")).join("");
-  const lock = document.createElement("div");
-  lock.id = "pinLock";
-  lock.style.cssText = "position:fixed;inset:0;z-index:300000;background:#0f766e;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;";
-  lock.innerHTML = `<h2 style="margin:0;">🔒 حسابات أولاد طه</h2><input type="password" id="pinEnter" inputmode="numeric" placeholder="الباسورد" autocomplete="off" style="font:900 1.4rem inherit;text-align:center;border-radius:12px;border:0;padding:12px;width:220px;color:#111;background:#fff;" /><div id="pinMsg"></div><button type="button" id="pinOk" style="background:#fff;color:#0f766e;border:0;border-radius:12px;padding:12px 40px;font:900 1rem inherit;">دخول</button><button type="button" id="pinForgot" style="background:none;border:0;color:#fff;text-decoration:underline;font:inherit;">نسيت الباسورد</button>`;
-  document.body.appendChild(lock);
-  const input = lock.querySelector("#pinEnter");
-  const show = () => { if (get()) { lock.style.display = "flex"; input.value = ""; lock.querySelector("#pinMsg").textContent = ""; } };
-  const tryOpen = async () => {
-    if ((await hash(input.value)) === get()) lock.style.display = "none";
-    else lock.querySelector("#pinMsg").textContent = "الباسورد غلط";
-  };
-  lock.querySelector("#pinOk").onclick = tryOpen;
-  input.onkeydown = (e) => e.key === "Enter" && tryOpen();
-  lock.querySelector("#pinForgot").onclick = async () => {
-    if (!confirm("هيتمسح الباسورد وتسجل دخول بجوجل من جديد. تكمل؟")) return;
-    try { await firebase.auth().signOut(); } catch (e) { return alert("محتاج إنترنت"); }
-    localStorage.removeItem(KEY);
-    lock.style.display = "none";
-  };
-  let away = 0;
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) away = Date.now();
-    else if (away && Date.now() - away > 120000) show();
-  });
-
-  const box = document.createElement("div");
-  box.className = "form-group";
-  box.style.cssText = "border:2px solid var(--border);border-radius:12px;padding:12px;";
-  box.innerHTML = `<label>🔒 باسورد البرنامج (على الموبايل ده بس)</label><input type="password" id="pinNew" class="form-control" inputmode="numeric" placeholder="4 أرقام أو أكتر" autocomplete="new-password" /><div style="display:flex;gap:8px;margin-top:8px;"><button type="button" id="pinSave" class="btn btn-tx" style="flex:1;">حفظ الباسورد</button><button type="button" id="pinRemove" class="btn btn-ledger">إلغاء الباسورد</button></div>`;
-  document.querySelector("#settingsModal .modal").appendChild(box);
-  box.querySelector("#pinSave").onclick = async () => {
-    const v = box.querySelector("#pinNew").value;
-    if (v.length < 4) return alert("اكتب 4 أرقام على الأقل");
-    localStorage.setItem(KEY, await hash(v));
-    box.querySelector("#pinNew").value = "";
-    alert("تم. الباسورد هيتطلب لما تفتح البرنامج.");
-  };
-  box.querySelector("#pinRemove").onclick = () => { localStorage.removeItem(KEY); alert("اتلغى الباسورد"); };
-  show();
-})();
-</script>
-<script>
-// منع الشاشة من الانطفاء طول ما البرنامج مفتوح
-(function () {
-  if (!("wakeLock" in navigator)) return;
-  let lock = null, busy = false;
-  async function keepAwake() {
-    if (busy || document.hidden || (lock && !lock.released)) return;
-    busy = true;
-    try { lock = await navigator.wakeLock.request("screen"); } catch (e) {}
-    busy = false;
+function openCalc(){
+  const f=document.getElementById('calcFrame');
+  if(!f.srcdoc){
+    const b=atob(document.getElementById('calcSource').textContent.trim());
+    f.srcdoc=new TextDecoder().decode(Uint8Array.from(b,ch=>ch.charCodeAt(0)));
   }
-  document.addEventListener("visibilitychange", keepAwake);
-  addEventListener("click", keepAwake, true);
-  keepAwake();
-})();
-</script>
-<script>
-(function () {
-  function sheet(id, title, body) {
-    let box = document.getElementById(id);
-    if (!box) { box = document.createElement("div"); box.id = id; box.className = "modal-backdrop"; document.body.appendChild(box); }
-    box.innerHTML = `<div class="modal"><div class="modal-header"><h2>${title}</h2><button class="close-btn" onclick="closeModal('${id}')">✕</button></div>${body}</div>`;
-    openModal(id);
-    return box;
-  }
-  const find = (id) => appState.customers.find((c) => c.id === id);
-  async function changed() { renderAll(); await persistState(true); }
-
-  window.setPromise = (id) => {
-    const c = find(id);
-    if (!c) return;
-    const box = sheet("promiseModal", "🤝 وعد بالدفع", `<div class="form-group"><label>${escapeHtml(c.name)} هيدفع يوم</label><input type="date" id="prDate" class="form-control" value="${c.promise ? c.promise.date : todayStr()}" /></div>
-      <div class="form-group"><label>ملاحظة / المبلغ</label><input type="text" id="prNote" class="form-control" value="${c.promise ? escapeHtml(c.promise.note).replace(/"/g, "&quot;") : ""}" /></div>
-      <button type="button" id="prSave" class="btn btn-tx" style="width:100%;">حفظ</button>`);
-    box.querySelector("#prSave").onclick = () => {
-      const date = box.querySelector("#prDate").value;
-      if (!date) return alert("اختار اليوم");
-      c.promise = { date, note: box.querySelector("#prNote").value.trim(), by: window.cloudName || "" };
-      closeModal("promiseModal");
-      changed();
-    };
-  };
-
-  const promises = () => appState.customers.filter((c) => c.promise && calcCustomerTotals(c).remaining > 0).sort((a, b) => a.promise.date.localeCompare(b.promise.date));
-
-  window.openPromises = () => {
-    const today = todayStr();
-    sheet("promisesModal", "🤝 وعود الدفع", promises().map((c) => `<div class="ledger-box-card ${c.promise.date <= today ? "is-due" : ""}" style="margin-bottom:8px;">
-      <strong>${escapeHtml(c.name)}</strong> • عليه ${formatMoney(calcCustomerTotals(c).remaining)}
-      <div style="font-size:.8rem;">📅 ${c.promise.date}${c.promise.date < today ? " (فات ميعاده)" : ""} ${escapeHtml(c.promise.note)} ${c.promise.by ? "• ✍️ " + escapeHtml(c.promise.by) : ""}</div>
-      <button type="button" class="btn btn-ledger" onclick="endPromise('${c.id}')">تم / إلغاء</button></div>`).join("") || '<div class="empty-state" style="padding:20px;">مفيش وعود</div>');
-  };
-  window.endPromise = (id) => { const c = find(id); if (c) { c.promise = null; changed(); openPromises(); } };
-
-  window.openClosing = (day = todayStr()) => {
-    const people = {};
-    cashEntries().filter((e) => e.date === day && !/^(تحويل|تظبيط)/.test(e.label)).forEach((e) => (people[e.by || "غير محدد"] = people[e.by || "غير محدد"] || []).push(e));
-    const sum = (l) => l.reduce((s, e) => s + e.amount, 0);
-    const body = Object.entries(people).map(([name, list]) => `<div class="ledger-box-card" style="margin-bottom:9px;"><strong>👤 ${escapeHtml(name)}</strong>
-      <div>حصّل: ${formatMoney(sum(list.filter((e) => e.amount > 0)))} • صرف: ${formatMoney(-sum(list.filter((e) => e.amount < 0)))}</div>
-      <div style="font-size:.8rem;">${Object.entries(WALLETS).map(([k, label]) => { const w = list.filter((e) => e.w === k); return w.length ? `${label}: ${formatMoney(sum(w))}` : ""; }).filter(Boolean).join("<br/>")}</div></div>`).join("");
-    const box = sheet("closingModal", "📊 تقفيلة اليوم", `<input type="date" id="clDay" class="form-control" value="${day}" style="margin-bottom:10px;" />${body || '<div class="empty-state" style="padding:20px;">مفيش حركة في اليوم ده</div>'}`);
-    box.querySelector("#clDay").onchange = (e) => openClosing(e.target.value);
-  };
-
-  window.openDaily = (day = todayStr()) => {
-    const m = formatMoney, who = (x) => (x ? ` • ✍️ ${escapeHtml(x)}` : "");
-    const inv = [], pay = [], disc = [];
-    appState.customers.forEach((c) => (c.transactions || []).filter((t) => t.date === day && !t.voucher && !String(t.id).startsWith("tx_v_")).forEach((t) => {
-      const row = [t.amount, `${escapeHtml(c.name)}${t.type === "payment" ? " • " + escapeHtml(t.note || "") : ""}${who(t.by)}`];
-      (t.type === "invoice" ? (t.opening || t.note === "رصيد افتتاحي" ? [] : inv) : t.type === "payment" ? pay : disc).push(row);
-    }));
-    const vouch = (type) => (appState.vouchers || []).filter((v) => v.date === day && v.type === type)
-      .map((v) => [v.amount, `${v.no}. ${escapeHtml(v.name)} • ${escapeHtml(v.method)}${v.reason ? " • " + escapeHtml(v.reason) : ""}${who(v.by)}`]);
-    const pur = (appState.purchaseInvoices || []).filter((x) => x.date === day).map((x) => [x.totalAmount, escapeHtml(x.supplier)]);
-    const supPay = [];
-    (appState.purchaseInvoices || []).forEach((x) => (x.payLog || []).filter((l) => l.date === day).forEach((l) => supPay.push([l.amount, `${escapeHtml(x.supplier)} • ${escapeHtml(l.method)}${who(l.by)}`])));
-    const moveName = { in: "إيداع", out: "سحب / مصروف", move: "تحويل", set: "تظبيط رصيد" };
-    const moves = (appState.cashMoves || []).filter((x) => x.date === day).map((x) => [x.amount, `${moveName[x.type] || ""} • ${WALLETS[x.w] || ""}${x.note ? " • " + escapeHtml(x.note) : ""}${who(x.by)}`]);
-    const body = [["🧾 فواتير البيع", inv], ["💵 دفعات من الزباين", pay], ["⬇️ أذون القبض", vouch("in")], ["⬆️ أذون الصرف", vouch("out")], ["📥 فواتير الشراء", pur], ["🏭 دفعات للموردين", supPay], ["🏷️ خصومات", disc], ["🔐 حركات الخزنة", moves]]
-      .filter(([, l]) => l.length)
-      .map(([title, l]) => `<div class="ledger-box-card" style="margin-bottom:9px;"><strong>${title} (${l.length}) — ${m(l.reduce((sum, x) => sum + Number(x[0] || 0), 0))}</strong>
-        ${l.map(([a, text]) => `<div style="display:flex;justify-content:space-between;gap:8px;border-top:1px dashed #cbd5e1;padding:5px 0;font-size:.85rem;"><span>${text}</span><b>${m(a)}</b></div>`).join("")}</div>`).join("");
-    const box = sheet("dailyModal", "📒 اليومية", `<input type="date" id="dyDay" class="form-control" value="${day}" style="margin-bottom:10px;" />${body || '<div class="empty-state" style="padding:20px;">مفيش حركة في اليوم ده</div>'}`);
-    box.querySelector("#dyDay").onchange = (e) => openDaily(e.target.value);
-  };
-
-  const TYPES = ["💲 تغيير سعر", "🚨 طلبية مستعجلة", "📌 تنبيه"];
-  const openNotes = () => (appState.notes || []).filter((n) => !n.done);
-  window.openBoard = () => {
-    const list = (appState.notes || []).slice().sort((a, b) => !!a.done - !!b.done || (b.type === TYPES[1]) - (a.type === TYPES[1]) || b.at - a.at);
-    const box = sheet("boardModal", "📢 الأسعار والتنبيهات", `<div class="form-group"><select id="ntType" class="form-control">${TYPES.map((t) => `<option>${t}</option>`).join("")}</select></div>
-      <div class="form-group"><textarea id="ntText" class="form-control" rows="3" placeholder="مثال: جلاكسي بقى المتر بـ ... / طلبية فلان مستعجلة يوم الخميس"></textarea></div>
-      <button type="button" id="ntAdd" class="btn btn-tx" style="width:100%;margin-bottom:12px;">📢 انشر للشركاء</button>
-      ${list.map((n) => `<div class="ledger-box-card ${!n.done && n.type === TYPES[1] ? "is-due" : ""}" style="margin-bottom:8px;${n.done ? "opacity:.55;" : ""}">
-        <strong>${n.type}${n.done ? " ✅" : ""}</strong>
-        <div style="white-space:pre-wrap;margin:4px 0;">${escapeHtml(n.text)}</div>
-        <div style="font-size:.75rem;color:var(--muted);">${new Date(n.at).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}${n.by ? " • ✍️ " + escapeHtml(n.by) : ""}</div>
-        <div style="display:flex;gap:6px;margin-top:6px;">${n.done ? "" : `<button type="button" class="btn btn-ledger" data-done="${n.id}">✅ خلصت</button>`}
-          <button type="button" class="btn btn-wa" data-wa="${n.id}">واتساب</button></div></div>`).join("")}`);
-    box.querySelector("#ntAdd").onclick = () => {
-      const text = box.querySelector("#ntText").value.trim();
-      if (!text) return alert("اكتب التنبيه");
-      appState.notes = [{ id: "n_" + Date.now(), type: box.querySelector("#ntType").value, text, by: window.cloudName || "", at: Date.now() }].concat(appState.notes || []);
-      changed();
-      openBoard();
-    };
-    const get = (id) => appState.notes.find((n) => n.id === id);
-    box.querySelectorAll("[data-done]").forEach((b) => (b.onclick = () => { get(b.dataset.done).done = true; changed(); openBoard(); }));
-    box.querySelectorAll("[data-wa]").forEach((b) => (b.onclick = () => { const n = get(b.dataset.wa); openWhatsAppChat("", `${n.type}\n${n.text}`); }));
-  };
-
-  const KIND = { invoice: "فاتورة / مبلغ عليه", payment: "قبض / دفعة", discount: "خصم" };
-  const card = (html) => `<div class="ledger-box-card" style="margin-bottom:9px;">${html}</div>`;
-  const itemsHtml = (items) => (items || []).map((it) => `<div style="border-top:1px dashed #cbd5e1;padding:4px 0;font-size:.85rem;">• ${escapeHtml(it.name)} ${it.mode === "m2" ? `(${it.count} × ${it.length}×${it.width} = ${it.areaM2} م²)` : it.mode === "stair" ? `(${it.count} درجة × ${stairDims(it)})` : `(كمية ${it.count || it.qty || ""})`}${it.subtotal ? ` = ${formatMoney(it.subtotal)}` : ""}</div>`).join("");
-  const txHtml = (t) => `<strong>${t.voucher ? "إذن صرف" : KIND[t.type] || "حركة"}: ${formatMoney(t.amount)} ج.م</strong>
-    <div style="font-size:.8rem;">📅 ${t.date || "-"}${t.by ? " • ✍️ " + escapeHtml(t.by) : ""}</div>
-    ${t.note ? `<div style="font-size:.85rem;">${escapeHtml(t.note)}</div>` : ""}${itemsHtml(t.items)}${t.discount ? `<div>الخصم: ${formatMoney(t.discount)}</div>` : ""}`;
-
-  window.openOperation = (x) => {
-    let c = x.t && appState.customers.find((k) => (k.transactions || []).some((t) => t.id === x.t));
-    const v = x.v && (appState.vouchers || []).find((k) => k.id === x.v);
-    const p = x.p && (appState.purchaseInvoices || []).find((k) => k.id === x.p);
-    // الحركات القديمة: ندور على اسم الزبون جوه السطر
-    if (!c && !p) c = (v && appState.customers.find((k) => k.id === v.custId)) || appState.customers.filter((k) => k.name && x.text.includes(k.name)).sort((a, b) => b.name.length - a.name.length)[0];
-    let body = card(escapeHtml(x.text));
-    const tx = c && x.t && c.transactions.find((t) => t.id === x.t);
-    if (tx) body += card(txHtml(tx));
-    else if (v) body += card(`<strong>${v.type === "in" ? "إذن قبض" : "إذن صرف"} رقم ${v.no}: ${formatMoney(v.amount)} ج.م</strong><div>${escapeHtml(v.name)} • ${escapeHtml(v.method)} • ${v.date}</div>${v.reason ? `<div>وذلك عن: ${escapeHtml(v.reason)}</div>` : ""}`);
-    else if (p) body += card(`<strong>فاتورة شراء من ${escapeHtml(p.supplier)}: ${formatMoney(p.totalAmount)}</strong><div>📅 ${p.date} • المدفوع: ${formatMoney(p.paidAmount)}</div>${itemsHtml(p.items)}`);
-    else if (x.t || x.v || x.p) body += card("العملية دي اتمسحت");
-    if (c) {
-      const tot = calcCustomerTotals(c);
-      body += `<h3>${escapeHtml(c.name)} — ${tot.remaining > 0 ? "عليه " + formatMoney(tot.remaining) : tot.credit > 0 ? "له " + formatMoney(tot.credit) : "خالص ✓"}</h3>
-        <button type="button" id="opLedger" class="btn btn-ledger" style="width:100%;margin-bottom:9px;">📋 الكشف الكامل</button>
-        ${(c.transactions || []).slice(-10).reverse().map((t) => card(txHtml(t))).join("")}`;
-    }
-    const box = sheet("opModal", "🔎 تفاصيل العملية", body);
-    if (c) box.querySelector("#opLedger").onclick = () => { closeModal("opModal"); closeModal("newsModal"); openLedgerModal(c.id); };
-  };
-
-  const itemNames = () => [...new Set([].concat(
-    (appState.savedItems || []).map((x) => x.name),
-    ...appState.customers.map((c) => (c.transactions || []).flatMap((t) => (t.items || []).map((it) => it.name)))
-  ).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
-
-  window.openImports = (from = todayStr(), to = todayStr()) => {
-    const chosen = new Set(appState.imports || []);
-    const types = {}, days = {};
-    let total = 0;
-    appState.customers.forEach((c) => (c.transactions || []).forEach((t) => {
-      if (t.type !== "invoice" || t.date < from || t.date > to) return;
-      // خصم الفاتورة بيتوزع على أصنافها
-      const ratio = t.discount > 0 ? Number(t.amount) / (Number(t.amount) + Number(t.discount)) : 1;
-      (t.items || []).filter((it) => chosen.has(it.name)).forEach((it) => {
-        const value = Number(it.subtotal || 0) * ratio;
-        const r = (types[it.name] = types[it.name] || { value: 0, m2: 0, lin: 0, qty: 0 });
-        r.value += value;
-        if (it.mode === "m2") r.m2 += Number(it.areaM2 || 0);
-        else if (it.mode === "stair") r.lin += Number(it.linM || 0);
-        else r.qty += Number(it.count || 0);
-        days[t.date] = (days[t.date] || 0) + value;
-        total += value;
-      });
-    }));
-    const line = (a, b) => `<div style="display:flex;justify-content:space-between;gap:8px;border-top:1px dashed #cbd5e1;padding:5px 0;font-size:.9rem;"><span>${a}</span><b>${b}</b></div>`;
-    const rows = Object.entries(types).sort((a, b) => b[1].value - a[1].value).map(([n, r]) =>
-      line(`${escapeHtml(n)}<br/><small>${[r.m2 ? r.m2.toFixed(3) + " م²" : "", r.lin ? r.lin.toFixed(2) + " م.ط" : "", r.qty ? "كمية " + r.qty : ""].filter(Boolean).join(" • ")}</small>`, formatMoney(r.value))).join("");
-    const byDay = Object.keys(days).sort().reverse().map((d) => line(d, formatMoney(days[d]))).join("");
-    const names = itemNames();
-    const box = sheet("importsModal", "🌍 المستوردات", `<div style="display:flex;gap:6px;margin-bottom:8px;"><label style="flex:1;">من<input type="date" id="imFrom" class="form-control" value="${from}" /></label><label style="flex:1;">إلى<input type="date" id="imTo" class="form-control" value="${to}" /></label></div>
-      <div style="display:flex;gap:6px;margin-bottom:10px;"><button type="button" class="btn btn-ledger" data-days="0">النهارده</button><button type="button" class="btn btn-ledger" data-days="6">آخر 7 أيام</button><button type="button" class="btn btn-ledger" data-days="29">آخر 30 يوم</button></div>
-      ${card(`<strong>إجمالي المبيعات: ${formatMoney(total)} ج.م</strong>${rows || "<div>مفيش مبيعات في الفترة دي</div>"}`)}
-      ${byDay ? card(`<strong>يوم بيوم</strong>${byDay}`) : ""}
-      <details ${chosen.size ? "" : "open"}><summary style="font-weight:900;padding:8px 0;">✏️ اختار أنواع المستورد (${chosen.size})</summary>
-        ${names.map((n, i) => `<label style="display:flex;gap:8px;padding:6px 0;"><input type="checkbox" data-i="${i}" ${chosen.has(n) ? "checked" : ""} />${escapeHtml(n)}</label>`).join("")}
-        <button type="button" id="imSave" class="btn btn-tx" style="width:100%;">حفظ الأنواع</button></details>`);
-    const range = () => openImports(box.querySelector("#imFrom").value || from, box.querySelector("#imTo").value || to);
-    box.querySelector("#imFrom").onchange = range;
-    box.querySelector("#imTo").onchange = range;
-    box.querySelectorAll("[data-days]").forEach((b) => (b.onclick = () => {
-      const d = new Date(todayStr() + "T12:00:00");
-      d.setDate(d.getDate() - Number(b.dataset.days));
-      openImports(d.toISOString().slice(0, 10), todayStr());
-    }));
-    box.querySelector("#imSave").onclick = () => {
-      appState.imports = [...box.querySelectorAll("[data-i]:checked")].map((x) => names[x.dataset.i]);
-      changed();
-      openImports(from, to);
-    };
-  };
-
-  // ===== تسجيل سريع: أنا خدت فلوس =====
-  const BIG = "width:100%;font:900 1.2rem inherit;padding:16px;border-radius:14px;border:1.5px solid var(--border);margin-bottom:10px;";
-  window.openQuick = () => {
-    let chosen = null;
-    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const box = sheet("quickModal", "💵 أنا خدت فلوس", `${Speech ? `<button type="button" id="qkMic" style="${BIG}background:#0369a1;color:#fff;">🎤 دوس وقول: خدت 500 من فلان</button><div id="qkHeard" style="margin-bottom:8px;"></div>` : ""}
-      <input type="text" id="qkName" placeholder="من مين؟ اكتب أول الاسم" autocomplete="off" style="${BIG}" /><div id="qkList"></div>
-      <input type="number" id="qkAmount" placeholder="كام جنيه؟" inputmode="decimal" style="${BIG}" />
-      <button type="button" id="qkSave" style="${BIG}background:#16a34a;color:#fff;">✅ سجّل</button>`);
-    const $q = (id) => box.querySelector("#" + id);
-    const show = (matches) => {
-      $q("qkList").innerHTML = matches.slice(0, 5).map((c, i) => `<button type="button" data-i="${i}" style="${BIG}">${escapeHtml(c.name)}</button>`).join("");
-      $q("qkList").querySelectorAll("button").forEach((b) => (b.onclick = () => { chosen = matches[b.dataset.i]; $q("qkName").value = chosen.name; $q("qkList").innerHTML = ""; }));
-    };
-    $q("qkName").oninput = () => {
-      chosen = null;
-      const q = arNorm($q("qkName").value);
-      show(q ? appState.customers.filter((c) => arNorm(c.name).includes(q)) : []);
-    };
-    if (Speech) $q("qkMic").onclick = () => {
-      const r = new Speech();
-      r.lang = "ar-EG";
-      r.onresult = (e) => {
-        const said = e.results[0][0].transcript;
-        $q("qkHeard").textContent = "سمعت: " + said;
-        const text = said.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[,٬]/g, "");
-        const nums = text.match(/\d+(\.\d+)?/g) || [];
-        // لو المبلغ مش رقم واضح، نسيبه فاضي يكتبه بإيده
-        $q("qkAmount").value = nums.length === 1 && !/ألف|الف|آلاف|الاف|مليون|ونص/.test(text) ? nums[0] : "";
-        chosen = null;
-        const words = arNorm(text).split(" ");
-        const score = (c) => arNorm(c.name).split(" ").filter((w) => words.includes(w)).length;
-        const found = appState.customers.filter((c) => score(c) > 0).sort((a, b) => score(b) - score(a));
-        $q("qkName").value = "";
-        show(found);
-        if (!found.length) $q("qkList").textContent = "ملقتش الاسم، اكتب أول حروفه";
-      };
-      r.onerror = () => ($q("qkHeard").textContent = "مقدرتش أسمعك، اكتب بإيدك");
-      r.start();
-    };
-    $q("qkSave").onclick = async () => {
-      const amount = Number($q("qkAmount").value);
-      if (!chosen) return alert("دوس على اسم الزبون من القايمة");
-      if (!(amount > 0)) return alert("اكتب المبلغ");
-      if (!confirm(`خدت ${formatMoney(amount)} جنيه كاش من ${chosen.name}؟`)) return;
-      $q("qkSave").disabled = true;
-      closeModal("quickModal");
-      openVoucherModal();
-      document.getElementById("vName").value = chosen.name;
-      document.getElementById("vAmount").value = amount;
-      vPicked = { name: chosen.name, id: chosen.id };
-      await saveVoucher({ preventDefault() {} });
-      closeModal("voucherModal");
-      alert("✅ اتسجلت");
-    };
-  };
-
-  // ===== إضافة صنف للفاتورة بالصوت =====
-  window.fillItemByVoice = (said) => {
-    const text = said.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[,٬]/g, "").replace(/٫/g, ".");
-    const get = (re) => (text.match(re) || [])[1] || "";
-    const NUM = "(\\d+(?:\\.\\d+)?)";
-    const size = text.match(new RegExp(NUM + "\\s*(?:في|×|x|\\*)\\s*" + NUM));
-    const price = get(new RegExp("(?:ب?سعر(?:\\s+المتر|\\s+القطعة)?)\\s*" + NUM));
-    const count = get(new RegExp("عدد\\s*" + NUM));
-    const qty = get(new RegExp("كمي[ةه]\\s*" + NUM));
-    const norm = " " + arNorm(text) + " ";
-    const known = itemNames().filter((n) => norm.includes(" " + arNorm(n) + " ")).sort((a, b) => b.length - a.length)[0];
-    const name = known || text.split(/\d|مقاس|عدد|كمي|سعر|بسعر/)[0].replace(/^\s*(صنف|ضيف)\s+/, "").trim();
-    const set = (id, val) => (document.getElementById(id).value = val);
-    const byQty = !size && !!qty;
-    setItemMode(byQty ? "qty" : "m2");
-    set("itemName", name);
-    if (known) onItemNameInput();
-    if (byQty) { set("itemQtyOnly", qty); if (price) set("itemPriceQty", price); }
-    else {
-      set("itemCount", count || (size ? 1 : ""));
-      set("itemLength", size ? size[1] : "");
-      set("itemWidth", size ? size[2] : "");
-      if (price) set("itemPriceM2", price);
-    }
-    updateLiveItemCalc();
-  };
-  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const tabs = document.getElementById("tabModeM2");
-  if (Rec && tabs) {
-    const wrap = document.createElement("div");
-    wrap.innerHTML = `<button type="button" id="itemMic" style="width:100%;background:#0369a1;color:#fff;border:0;border-radius:12px;padding:12px;font:900 1rem inherit;margin-bottom:6px;">🎤 قول الصنف: جلاكسي مقاس 196 في 81 عدد 1 سعر 2300</button><div id="itemHeard" style="font-size:.85rem;margin-bottom:8px;"></div>`;
-    tabs.parentElement.before(wrap);
-    wrap.querySelector("#itemMic").onclick = () => {
-      const r = new Rec(), heard = wrap.querySelector("#itemHeard");
-      r.lang = "ar-EG";
-      r.onresult = (e) => {
-        const said = e.results[0][0].transcript;
-        heard.textContent = "سمعت: " + said + " — راجع الخانات ودوس إضافة البند";
-        fillItemByVoice(said);
-      };
-      r.onerror = () => (heard.textContent = "مقدرتش أسمعك، اكتب بإيدك");
-      heard.textContent = "بسمعك...";
-      r.start();
-    };
-  }
-
-  const anchor = document.getElementById("homeRemind");
-  if (!anchor) return;
-  const row = (id, onclick) => { const b = document.createElement("button"); b.type = "button"; b.id = id; b.className = "home-row"; b.onclick = onclick; anchor.after(b); return b; };
-  const quick = row("homeQuick", () => openQuick());
-  quick.innerHTML = "<span>💵 أنا خدت فلوس</span>";
-  quick.style.cssText = "background:#16a34a;color:#fff;font-size:1.2rem;font-weight:900;";
-  row("homeImports", () => openImports()).innerHTML = "<span>🌍 المستوردات</span>";
-  row("homeDaily", () => openDaily()).innerHTML = "<span>📒 اليومية</span>";
-  row("homeClosing", () => openClosing()).innerHTML = "<span>📊 تقفيلة اليوم</span>";
-  const board = row("homeBoard", () => openBoard());
-  const news = document.getElementById("cloudNews");
-  if (news) {
-    const b = row("homeNews", () => news.click());
-    const sync = () => (b.innerHTML = `<span>${news.textContent}</span>`);
-    new MutationObserver(sync).observe(news, { childList: true });
-    sync();
-  }
-  const pr = row("homePromise", () => openPromises());
-  const label = () => (board.innerHTML = `<span>📢 الأسعار والتنبيهات</span><span>${openNotes().length || ""}</span>`, pr.innerHTML = `<span>🤝 وعود الدفع (اللي ميعادها جه)</span><span>${promises().filter((c) => c.promise.date <= todayStr()).length}</span>`);
-  const render = renderAll;
-  renderAll = function () { render.apply(this, arguments); label(); };
-  label();
-})();
+  document.getElementById('calcOverlay').style.display='flex';
+  document.body.style.overflow='hidden';
+  history.pushState({calc:1},'');
+}
+window.addEventListener('popstate',()=>{
+  document.getElementById('calcOverlay').style.display='none';
+  document.body.style.overflow='';
+});
 </script>
 </body>
 </html>
