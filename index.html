@@ -2844,6 +2844,7 @@
         appState.trashInvoices = Array.isArray(loaded.trashInvoices) ? loaded.trashInvoices : [];
         appState.codes = loaded.codes || {};
         appState.activity = loaded.activity || [];
+        appState.appointments = loaded.appointments || [];
       }
       const initSearch = document.getElementById("searchInput");
       if (initSearch) initSearch.value = "";
@@ -6928,6 +6929,7 @@ function setItemMode(mode) {
           appState.cashMoves = Array.isArray(parsed.cashMoves) ? parsed.cashMoves : [];
           appState.savedItems = Array.isArray(parsed.savedItems) ? parsed.savedItems : [];
           appState.codes = parsed.codes || {};
+          appState.appointments = parsed.appointments || [];
           syncSavedItemsFromHistory();
           closeModal("backupModal");
           closeModal("settingsModal");
@@ -8718,7 +8720,7 @@ function openStairs() {
   const metaRef = db.doc("state/meta"), accessRef = db.doc("config/access");
   const chunkRef = (i) => db.doc("state/c" + i);
   const localSave = persistState;
-  const LISTS = ["customers", "savedItems", "purchaseInvoices", "stockAudits", "vouchers", "cashMoves", "trashInvoices", "activity", "quotes", "notes", "trashVouchers", "imports"];
+  const LISTS = ["customers", "savedItems", "purchaseInvoices", "stockAudits", "vouchers", "cashMoves", "trashInvoices", "activity", "quotes", "notes", "trashVouchers", "imports", "appointments"];
   let role = null, email = "", ready = false, synced = "", queue = Promise.resolve(), stop = null;
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -8779,6 +8781,8 @@ function openStairs() {
         txs(c.name, old.get(c.id).transactions, c.transactions);
       },
       (c) => out.push(`🗑️ حذف الزبون: ${c.name}`));
+    const appt = (x) => `${x.type === "install" ? "تركيب" : "توريد"} ${x.item} لـ ${x.name} يوم ${x.start}`;
+    diff(a.appointments, b.appointments, (x) => out.push(`📅 معاد جديد: ${appt(x)}`), (x) => out.push(`📅 ${x.done ? "تم" : "تعديل معاد"}: ${appt(x)}`), (x) => out.push(`🗑️ إلغاء معاد: ${appt(x)}`));
     const voucher = (v) => `${v.type === "in" ? "إذن قبض من" : "إذن صرف لـ"} ${v.name}: ${money(v.amount)}`;
     diff(a.notes, b.notes, (n) => out.push(`📢 ${n.type}: ${n.text}`), (n) => n.done && out.push(`✅ خلصت: ${n.text}`));
     diff(a.vouchers, b.vouchers, (v) => out.push({ text: `📄 ${voucher(v)}`, v: v.id }), null, (v) => out.push(`🗑️ حذف ${voucher(v)}`));
@@ -9352,6 +9356,169 @@ function openStairs() {
   const render = renderAll;
   renderAll = function () { render.apply(this, arguments); label(); };
   label();
+})();
+</script>
+<script>
+const apptLimits = () => ({ kitchen: 2, stairs: 1, supply: 1, ...(appState.settings.apptLimits || {}) });
+const apptList = () => appState.appointments || (appState.appointments = []);
+const apptKey = (a) => (a.type === "supply" ? "supply" : a.item === "مطبخ" ? "kitchen" : "stairs");
+const apptKind = (a) => `${a.type === "install" ? "تركيب" : "توريد"} ${a.item}`;
+function addDays(d, n) { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+const dayName = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("ar-EG", { weekday: "long", timeZone: "UTC" });
+const apptDays = (a) => Array.from({ length: a.days }, (_, i) => addDays(a.start, i));
+function fullDay(a) {
+  return apptDays(a).find((d) => apptList().filter((x) => !x.done && x.id !== a.id && apptKey(x) === apptKey(a) && apptDays(x).includes(d)).length >= apptLimits()[apptKey(a)]);
+}
+function apptSoon() { const last = addDays(todayStr(), 1); return apptList().filter((a) => !a.done && a.start <= last).length; }
+function apptModal(html) {
+  let box = document.getElementById("apptModal");
+  if (!box) { box = document.createElement("div"); box.id = "apptModal"; box.className = "modal-backdrop"; document.body.appendChild(box); }
+  box.innerHTML = `<div class="modal"><div class="modal-header"><h2>📅 المواعيد</h2><button type="button" class="close-btn" onclick="closeModal('apptModal')">✕</button></div>${html}</div>`;
+  openModal("apptModal");
+}
+function openAppointments() {
+  const l = apptLimits();
+  const open = apptList().filter((a) => !a.done).sort((a, b) => a.start.localeCompare(b.start));
+  const cards = open.map((a) => `<div class="ledger-box-card" style="margin-bottom:8px;">
+    <strong>${dayName(a.start)} ${a.start}${a.days > 1 ? ` (${a.days} أيام)` : ""}${a.start < todayStr() ? " ⚠️ فات" : ""}</strong>
+    <div>${apptKind(a)} • ${escapeHtml(a.name)}</div>
+    <div style="font-size:.8rem;opacity:.75;">${escapeHtml([a.phone, a.address, a.note].filter(Boolean).join(" • "))}${a.by ? ` • حدده: ${escapeHtml(a.by)}` : ""}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+      <button type="button" class="btn btn-wa" onclick="apptSend('${a.id}')">📲 ابعت المعاد</button>
+      <button type="button" class="btn btn-ledger" onclick="apptForm('${a.id}')">✏️ تأجيل</button>
+      <button type="button" class="btn btn-ledger" onclick="apptDone('${a.id}')">✅ تم</button>
+      <button type="button" class="btn btn-ledger" onclick="apptDelete('${a.id}')">🗑️</button>
+    </div></div>`).join("");
+  apptModal(`<button type="button" class="btn btn-tx" style="width:100%;padding:13px;margin-bottom:10px;" onclick="apptForm()">➕ معاد جديد</button>${cards || "<p>مفيش مواعيد لسه.</p>"}
+    <details style="margin-top:12px;"><summary>⚙️ أقصى عدد في اليوم</summary>
+    <label>تركيب مطابخ</label><input type="number" id="limK" class="form-control" min="1" value="${l.kitchen}" />
+    <label>تركيب درج</label><input type="number" id="limS" class="form-control" min="1" value="${l.stairs}" />
+    <label>توريد</label><input type="number" id="limT" class="form-control" min="1" value="${l.supply}" />
+    <button type="button" class="btn btn-ledger" style="margin-top:8px;" onclick="apptSaveLimits()">حفظ</button></details>`);
+}
+function apptForm(id) {
+  const a = apptList().find((x) => x.id === id) || { type: "install", item: "مطبخ", name: "", phone: "", address: "", note: "", start: addDays(todayStr(), 1), days: 1 };
+  const opt = (v, t, cur) => `<option value="${v}"${v === cur ? " selected" : ""}>${t}</option>`;
+  const field = (i, label, value, type) => `<div class="form-group"><label>${label}</label><input type="${type || "text"}" id="${i}" class="form-control" value="${escapeHtml(String(value || ""))}" /></div>`;
+  apptModal(`<div class="grid-2"><div class="form-group"><label>النوع</label><select id="apType" class="form-control" onchange="apptDefaultDays()">${opt("install", "تركيب", a.type)}${opt("supply", "توريد", a.type)}</select></div>
+    <div class="form-group"><label>الشغل</label><select id="apItem" class="form-control" onchange="apptDefaultDays()">${opt("مطبخ", "مطبخ", a.item)}${opt("درج", "درج", a.item)}</select></div></div>
+    <div class="form-group"><label>اسم الزبون *</label><input type="text" id="apName" class="form-control" list="apNames" value="${escapeHtml(a.name)}" onchange="apptFillPhone()" /><datalist id="apNames">${appState.customers.map((c) => `<option value="${escapeHtml(c.name)}"></option>`).join("")}</datalist></div>
+    ${field("apPhone", "الموبايل", a.phone, "tel")}${field("apAddress", "العنوان", a.address)}
+    <div class="grid-2">${field("apStart", "يوم البداية *", a.start, "date")}${field("apDays", "عدد الأيام", a.days, "number")}</div>
+    ${field("apNote", "ملاحظة", a.note)}
+    <button type="button" class="btn btn-tx" style="width:100%;padding:13px;" onclick="apptSave('${id || ""}')">💾 حجز المعاد</button>`);
+}
+function apptDefaultDays() { document.getElementById("apDays").value = document.getElementById("apType").value === "supply" ? 2 : 1; }
+function apptFillPhone() {
+  const c = appState.customers.find((x) => x.name === document.getElementById("apName").value.trim());
+  if (c && c.phone) document.getElementById("apPhone").value = c.phone;
+}
+async function apptSave(id) {
+  const v = (i) => document.getElementById(i).value.trim();
+  const old = apptList().find((x) => x.id === id);
+  const a = { id: id || "ap_" + Date.now(), type: v("apType"), item: v("apItem"), name: v("apName"), phone: v("apPhone"), address: v("apAddress"), note: v("apNote"), start: v("apStart"), days: Math.min(30, Math.max(1, Number(v("apDays")) || 1)), by: (old && old.by) || window.cloudName || "" };
+  if (!a.name || !a.start) return alert("اكتب اسم الزبون واليوم");
+  if (a.start < todayStr()) return alert("اليوم ده فات");
+  const full = fullDay(a);
+  if (full) {
+    let next = a.start;
+    for (let i = 0; i < 365 && fullDay({ ...a, start: next }); i++) next = addDays(next, 1);
+    document.getElementById("apStart").value = next;
+    return alert(`⛔ يوم ${dayName(full)} ${full} مليان.\nأقرب معاد فاضي: ${dayName(next)} ${next}\nاتكتب في خانة اليوم، دوس حجز لو موافق.`);
+  }
+  if (old) Object.assign(old, a); else apptList().push(a);
+  await persistState(true);
+  renderAll();
+  openAppointments();
+}
+async function apptDone(id) {
+  if (!confirm("الشغل ده خلص؟")) return;
+  apptList().find((x) => x.id === id).done = true;
+  await persistState(true); renderAll(); openAppointments();
+}
+async function apptDelete(id) {
+  if (!confirm("تلغي المعاد ده؟")) return;
+  appState.appointments = apptList().filter((x) => x.id !== id);
+  await persistState(true); renderAll(); openAppointments();
+}
+async function apptSaveLimits() {
+  const n = (i) => Math.max(1, Number(document.getElementById(i).value) || 1);
+  appState.settings.apptLimits = { kitchen: n("limK"), stairs: n("limS"), supply: n("limT") };
+  await persistState(true); openAppointments();
+}
+function apptSend(id) {
+  const a = apptList().find((x) => x.id === id);
+  openWhatsAppChat(a.phone, `السلام عليكم يا أستاذ ${a.name}،\nمعاد ${apptKind(a)}: يوم ${dayName(a.start)} ${a.start}\nمعرض أولاد طه`);
+}
+(function () {
+  const b = document.createElement("button");
+  b.type = "button"; b.id = "homeAppt"; b.className = "home-row"; b.onclick = openAppointments;
+  document.getElementById("homeDash").appendChild(b);
+  renderAll();
+})();
+</script>
+<style>
+#homeDash button.home-row,#homeDash .home-grid{display:none!important}
+#groupGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0}
+#groupGrid .home-tile{min-height:128px;font-size:1rem;position:relative}
+.tile-count{position:absolute;top:8px;left:10px;background:#dc2626;color:#fff;border-radius:999px;padding:1px 9px;font-size:.8rem}
+@media (min-width:1000px) and (pointer:fine){#groupGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<script>
+(function () {
+  const dash = document.getElementById("homeDash");
+  const source = (name) => name.startsWith("#") ? document.querySelector(name) : [...dash.querySelectorAll(".home-grid .home-tile")].find((b) => b.textContent.includes(name));
+  const groups = [
+    ["🧾", "المبيعات", ["فواتير المبيعات"]],
+    ["👥", "العملاء", ["العملاء", "#homeRemind", "#homePromise"]],
+    ["💰", "الفلوس", ["#homeQuick", "الخزنة", "إذن قبض", "إذن صرف", "المصروفات", "#homeDaily", "#homeClosing", "تقرير اليوم"]],
+    ["📦", "المشتريات والمخزن", ["فواتير الشراء", "الموردين", "المخزن", "#homeImports"]],
+    ["📅", "المواعيد", ["#homeAppt"]],
+    ["🪜", "حسابات الدرج", ["حسابات الدرج"]],
+    ["🔔", "المتابعة", ["#homeNews", "#homeBoard", "الشركاء"]]
+  ];
+  const sheet = document.createElement("div");
+  sheet.id = "groupModal";
+  sheet.className = "modal-backdrop";
+  sheet.onclick = (e) => e.target === sheet && closeModal("groupModal");
+  document.body.appendChild(sheet);
+  const grid = document.createElement("div");
+  grid.id = "groupGrid";
+  dash.querySelector("#homeNew").before(grid);
+  function openGroup([icon, title, names]) {
+    const items = names.map(source).filter(Boolean);
+    if (names.length === 1) return items[0] && items[0].click();
+    sheet.innerHTML = `<div class="modal"><div class="modal-header"><h2>${icon} ${title}</h2><button type="button" class="close-btn" onclick="closeModal('groupModal')">✕</button></div></div>`;
+    items.forEach((src) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "home-row";
+      b.style.cssText = "background:#fff;color:#111;border:1.5px solid var(--border);min-height:54px;";
+      b.innerHTML = src.classList.contains("home-tile") ? `<span>${src.firstElementChild.textContent} ${src.textContent.replace(src.firstElementChild.textContent, "")}</span>` : src.innerHTML.replace(/ id="[^"]*"/g, "");
+      b.onclick = () => { closeModal("groupModal"); src.click(); };
+      sheet.firstElementChild.appendChild(b);
+    });
+    openModal("groupModal");
+  }
+  const count = (sel) => Number((((document.querySelector(sel) || {}).textContent || "").match(/\d+\)?\s*$/) || ["0"])[0].replace(")", ""));
+  function draw() {
+    const counts = { "المواعيد": apptSoon(), "العملاء": count("#homeRemind") + count("#homePromise"), "المتابعة": count("#homeNews") };
+    grid.innerHTML = "";
+    groups.forEach((g) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "home-tile";
+      b.innerHTML = `${counts[g[1]] ? `<span class="tile-count">${counts[g[1]]}</span>` : ""}<b>${g[0]}</b>${g[1]}`;
+      b.onclick = () => openGroup(g);
+      grid.appendChild(b);
+    });
+  }
+  const render = renderAll;
+  renderAll = function () { render.apply(this, arguments); draw(); };
+  new MutationObserver(draw).observe(dash.querySelector("#homeRemindCount"), { childList: true });
+  const news = document.getElementById("cloudNews");
+  if (news) new MutationObserver(() => setTimeout(draw, 0)).observe(news, { childList: true });
+  draw();
 })();
 </script>
 </body>
