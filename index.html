@@ -9486,9 +9486,22 @@ function listImportInvoices(found, chosen) {
       const d = document.createElement("details");
       d.className = "inv-row";
       const head = document.createElement("summary");
-      head.textContent = (card.firstElementChild || card).innerText.replace(/\s*\n\s*/g, " • ");
+      const parts = (card.firstElementChild || card).innerText.split(/\n|•/).map((x) => x.trim()).filter(Boolean);
+      const pick = (re) => parts.find((x) => re.test(x)) || "";
+      const no = pick(/^#\d+$/), name = pick(/👤/).replace("👤", "").trim(), date = pick(/\d{4}-\d{2}-\d{2}/).replace("📅", "").trim();
+      const amount = [...parts].reverse().find((x) => /^[\d,]+(\.\d+)?( ج\.م)?$/.test(x)) || "";
+      head.innerHTML = `<span class="inv-name">${escapeHtml(name || parts.join(" "))}</span>${name ? `<span class="inv-meta"><span>${escapeHtml(no)} • <bdi>${escapeHtml(date)}</bdi></span><b>${escapeHtml(amount.replace(" ج.م", ""))} ج.م</b></span>` : ""}`;
       card.replaceWith(d);
       d.append(head, card);
+      const ids = card.innerHTML.match(/\(\s*(?:'|&#39;)([^'&)]+)(?:'|&#39;)\s*,\s*(?:'|&#39;)([^'&)]+)/);
+      if (ids) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "btn btn-ledger";
+        b.style.cssText = "width:100%;margin-bottom:10px;background:#fef3c7;color:#92400e;";
+        b.textContent = "📝 خليها فاتورة مؤقتة";
+        b.onclick = () => invoiceToQuote(ids[1], ids[2]);
+        d.appendChild(b);
+      }
     });
   };
   // search box first on the customers screen
@@ -9554,7 +9567,26 @@ function listImportInvoices(found, chosen) {
   document.getElementById("pinRemove").addEventListener("click", () => { localStorage.removeItem(BIO); sync(); });
 })();
 </script>
-<style>.inv-row{border:1.5px solid var(--border);border-radius:12px;margin-bottom:8px;padding:0 10px;background:#fff;color:#111}.inv-row>summary{padding:12px 0;font-weight:900;cursor:pointer}</style>
+<style>.inv-row{border:1.5px solid var(--border);border-radius:12px;margin-bottom:8px;padding:0 10px;background:#fff;color:#111}.inv-row>summary{padding:10px 0;font-weight:900;cursor:pointer;list-style:none}.inv-row>summary::-webkit-details-marker{display:none}.inv-name{display:block;color:#c81e1e;font-size:1.15rem}.inv-meta{display:flex;justify-content:space-between;gap:8px;font-size:.85rem;color:#475569;font-weight:600}.inv-meta b{color:#0f766e;font-size:1rem}</style>
+<script>
+async function invoiceToQuote(custId, txId) {
+  const c = appState.customers.find((x) => x.id === custId);
+  const txs = (c && c.transactions) || [];
+  const i = txs.findIndex((t) => t.id === txId), tx = txs[i];
+  if (!tx || !(tx.items || []).length) return alert("الفاتورة دي مفيهاش أصناف، مينفعش تتحول");
+  const next = txs[i + 1];
+  const pay = next && next.type === "payment" && (next.note || "").startsWith("دفعة مع الفاتورة") ? next : null;
+  if (!confirm(`الفاتورة (${formatMoney(tx.amount)}) هتتشال من الحسابات وتبقى فاتورة مؤقتة.${pay ? `\nالمبلغ المدفوع (${formatMoney(pay.amount)}) هيفضل محسوب للزبون.` : ""}\nتكمل؟`)) return;
+  appState.quotes = [{ id: "q_" + Date.now(), name: c.name, phone: c.phone || "", date: tx.date, note: "", items: JSON.parse(JSON.stringify(tx.items)), discount: Number(tx.discount || 0), amount: Number(tx.amount) }].concat(appState.quotes || []);
+  if (pay) pay.note = pay.note.replace("دفعة مع الفاتورة", "دفعة مقدمة");
+  c.transactions = txs.filter((t) => t !== tx);
+  syncSavedItemsFromHistory();
+  renderAll();
+  renderInvoicesArchive();
+  await persistState(true);
+  showToast("📝 بقت فاتورة مؤقتة");
+}
+</script>
 <style>
 #homeDash button.home-row,#homeDash .home-grid{display:none!important}
 #groupGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:10px 0}
