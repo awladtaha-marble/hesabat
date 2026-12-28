@@ -9185,7 +9185,8 @@ function openStairs() {
     ...appState.customers.map((c) => (c.transactions || []).flatMap((t) => (t.items || []).map((it) => it.name)))
   ).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
 
-  window.openImports = (from = todayStr(), to = todayStr()) => {
+  window.openImports = (from = "2020-01-01", to = todayStr()) => {
+    const found = [];
     const chosen = new Set(appState.imports || []);
     const types = {}, days = {};
     let total = 0;
@@ -9193,6 +9194,7 @@ function openStairs() {
       if (t.type !== "invoice" || t.date < from || t.date > to) return;
       // خصم الفاتورة بيتوزع على أصنافها
       const ratio = t.discount > 0 ? Number(t.amount) / (Number(t.amount) + Number(t.discount)) : 1;
+      if ((t.items || []).some((it) => chosen.has(it.name))) found.push({ c, t });
       (t.items || []).filter((it) => chosen.has(it.name)).forEach((it) => {
         const value = Number(it.subtotal || 0) * ratio;
         const r = (types[it.name] = types[it.name] || { value: 0, m2: 0, lin: 0, qty: 0 });
@@ -9209,6 +9211,7 @@ function openStairs() {
       line(`${escapeHtml(n)}<br/><small>${[r.m2 ? r.m2.toFixed(3) + " م²" : "", r.lin ? r.lin.toFixed(2) + " م.ط" : "", r.qty ? "كمية " + r.qty : ""].filter(Boolean).join(" • ")}</small>`, formatMoney(r.value))).join("");
     const byDay = Object.keys(days).sort().reverse().map((d) => line(d, formatMoney(days[d]))).join("");
     const names = itemNames();
+    setTimeout(() => listImportInvoices(found, chosen), 0);
     const box = sheet("importsModal", "🌍 المستوردات", `<div style="display:flex;gap:6px;margin-bottom:8px;"><label style="flex:1;">من<input type="date" id="imFrom" class="form-control" value="${from}" /></label><label style="flex:1;">إلى<input type="date" id="imTo" class="form-control" value="${to}" /></label></div>
       <div style="display:flex;gap:6px;margin-bottom:10px;"><button type="button" class="btn btn-ledger" data-days="0">النهارده</button><button type="button" class="btn btn-ledger" data-days="6">آخر 7 أيام</button><button type="button" class="btn btn-ledger" data-days="29">آخر 30 يوم</button></div>
       ${card(`<strong>إجمالي المبيعات: ${formatMoney(total)} ج.م</strong>${rows || "<div>مفيش مبيعات في الفترة دي</div>"}`)}
@@ -9457,12 +9460,107 @@ function apptSend(id) {
   renderAll();
 })();
 </script>
+<script>
+function listImportInvoices(found, chosen) {
+  const modal = document.querySelector("#importsModal .modal");
+  if (!modal) return;
+  const wrap = document.createElement("div");
+  wrap.innerHTML = `<h3>🧾 الفواتير اللي فيها مستورد (${found.length})</h3>`;
+  found.sort((a, b) => madeAt(b.t) - madeAt(a.t)).forEach(({ c, t }) => {
+    const d = document.createElement("details");
+    d.className = "inv-row";
+    d.innerHTML = `<summary>${escapeHtml(c.name)} • ${t.date} • ${formatMoney(t.amount)}</summary>${(t.items || []).map((it) => `<div>${chosen.has(it.name) ? "🌍 " : "• "}${escapeHtml(it.name)} — ${formatMoney(it.subtotal)}</div>`).join("")}<button type="button" class="btn btn-ledger">🖼️ الفاتورة كاملة</button>`;
+    d.querySelector("button").onclick = () => generateDetailedMarbleInvoiceImage(c.id, t);
+    wrap.appendChild(d);
+  });
+  modal.appendChild(wrap);
+}
+(function () {
+  // names only in the sales list; tap to open the whole invoice
+  const draw = renderInvoicesArchive;
+  renderInvoicesArchive = function () {
+    draw.apply(this, arguments);
+    const list = document.getElementById("invoicesArchiveList");
+    [...list.children].forEach((card) => {
+      if (card.matches(".empty-state,.inv-row")) return;
+      const d = document.createElement("details");
+      d.className = "inv-row";
+      const head = document.createElement("summary");
+      head.textContent = (card.firstElementChild || card).innerText.replace(/\s*\n\s*/g, " • ");
+      card.replaceWith(d);
+      d.append(head, card);
+    });
+  };
+  // search box first on the customers screen
+  const search = document.getElementById("searchInput");
+  const box = document.querySelector(".container");
+  let top = search;
+  while (top.parentElement !== box) top = top.parentElement;
+  document.getElementById("homeBack").after(top);
+  // quotes tile source
+  const q = document.createElement("button");
+  q.type = "button"; q.id = "homeQuote"; q.className = "home-row"; q.onclick = () => openQuotes();
+  document.getElementById("homeDash").appendChild(q);
+  // hide menu buttons that are already on the home screen
+  document.querySelectorAll("header button, nav button").forEach((b) => {
+    if (/الخزنة|إذن قبض|المخزن|سجل فواتير|تقرير اليوم/.test(b.textContent)) b.style.display = "none";
+  });
+})();
+(function () {
+  function pad(onDone) {
+    const el = document.createElement("div");
+    el.style.cssText = "display:grid;grid-template-columns:repeat(3,64px);gap:18px;justify-content:center;touch-action:none;margin:8px auto;";
+    let seq = [], on = false;
+    for (let i = 1; i <= 9; i++) el.insertAdjacentHTML("beforeend", `<div data-dot="${i}" style="width:64px;height:64px;border-radius:50%;background:#cbd5e1;border:4px solid #fff;box-sizing:border-box;"></div>`);
+    const hit = (e) => {
+      const d = document.elementFromPoint(e.clientX, e.clientY);
+      if (on && d && d.parentElement === el && !seq.includes(d.dataset.dot)) { seq.push(d.dataset.dot); d.style.background = "#f59e0b"; }
+    };
+    el.onpointerdown = (e) => { on = true; seq = []; [...el.children].forEach((d) => (d.style.background = "#cbd5e1")); e.target.releasePointerCapture(e.pointerId); hit(e); };
+    el.onpointermove = hit;
+    el.onpointerup = () => { on = false; if (seq.length >= 4) onDone("9" + seq.join("")); };
+    return el;
+  }
+  const lock = document.getElementById("pinLock"), pinNew = document.getElementById("pinNew");
+  const enter = document.getElementById("pinEnter");
+  lock.querySelector("#pinMsg").before(pad((v) => { enter.value = v; document.getElementById("pinOk").click(); }));
+  pinNew.parentElement.appendChild(Object.assign(document.createElement("div"), { textContent: "أو ارسم نقش (4 نقط على الأقل) وبعدين دوس حفظ:" }));
+  pinNew.parentElement.appendChild(pad((v) => (pinNew.value = v)));
+  const BIO = "appBio";
+  const rand = () => crypto.getRandomValues(new Uint8Array(32));
+  const finger = document.createElement("button");
+  finger.type = "button"; finger.className = "btn btn-ledger"; finger.textContent = "👆 ادخل بالبصمة";
+  finger.onclick = async () => {
+    try {
+      const id = Uint8Array.from(atob(localStorage.getItem(BIO)), (c) => c.charCodeAt(0));
+      await navigator.credentials.get({ publicKey: { challenge: rand(), userVerification: "required", allowCredentials: [{ type: "public-key", id }] } });
+      lock.style.display = "none";
+    } catch (e) { document.getElementById("pinMsg").textContent = "البصمة منجحتش، استخدم الباسورد"; }
+  };
+  lock.querySelector("#pinOk").after(finger);
+  const sync = () => (finger.style.display = localStorage.getItem(BIO) ? "" : "none");
+  new MutationObserver(sync).observe(lock, { attributes: true }); sync();
+  const enable = document.createElement("button");
+  enable.type = "button"; enable.className = "btn btn-tx"; enable.textContent = "👆 تفعيل الدخول بالبصمة"; enable.style.marginTop = "8px";
+  enable.onclick = async () => {
+    if (!localStorage.getItem("appPin")) return alert("احفظ باسورد أو نقش الأول، عشان لو البصمة منجحتش");
+    try {
+      const c = await navigator.credentials.create({ publicKey: { challenge: rand(), rp: { name: "حسابات أولاد طه" }, user: { id: rand(), name: "owner", displayName: "أولاد طه" }, pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" } } });
+      localStorage.setItem(BIO, btoa(String.fromCharCode(...new Uint8Array(c.rawId))));
+      sync(); alert("البصمة اتفعلت");
+    } catch (e) { alert("الموبايل مقبلش البصمة: " + e.name); }
+  };
+  pinNew.parentElement.appendChild(enable);
+  document.getElementById("pinRemove").addEventListener("click", () => { localStorage.removeItem(BIO); sync(); });
+})();
+</script>
+<style>.inv-row{border:1.5px solid var(--border);border-radius:12px;margin-bottom:8px;padding:0 10px;background:#fff;color:#111}.inv-row>summary{padding:12px 0;font-weight:900;cursor:pointer}</style>
 <style>
 #homeDash button.home-row,#homeDash .home-grid{display:none!important}
-#groupGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0}
-#groupGrid .home-tile{min-height:128px;font-size:1rem;position:relative}
+#groupGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:10px 0}
+#groupGrid .home-tile{min-height:104px;font-size:.85rem;text-align:center;position:relative}
 .tile-count{position:absolute;top:8px;left:10px;background:#dc2626;color:#fff;border-radius:999px;padding:1px 9px;font-size:.8rem}
-@media (min-width:1000px) and (pointer:fine){#groupGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1000px) and (pointer:fine){#groupGrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 </style>
 <script>
 (function () {
@@ -9471,8 +9569,16 @@ function apptSend(id) {
   const groups = [
     ["🧾", "المبيعات", ["فواتير المبيعات"]],
     ["👥", "العملاء", ["العملاء", "#homeRemind", "#homePromise"]],
-    ["💰", "الفلوس", ["#homeQuick", "الخزنة", "إذن قبض", "إذن صرف", "المصروفات", "#homeDaily", "#homeClosing", "تقرير اليوم"]],
-    ["📦", "المشتريات والمخزن", ["فواتير الشراء", "الموردين", "المخزن", "#homeImports"]],
+    ["📝", "فاتورة مؤقتة", ["#homeQuote"]],
+    ["⬇️", "إذن قبض", ["إذن قبض"]],
+    ["⬆️", "إذن صرف", ["إذن صرف"]],
+    ["🔐", "الخزنة", ["الخزنة"]],
+    ["💵", "أنا خدت فلوس", ["#homeQuick"]],
+    ["💸", "المصروفات", ["المصروفات"]],
+    ["📒", "اليومية", ["#homeDaily"]],
+    ["📊", "تقفيلة اليوم", ["#homeClosing"]],
+    ["🌍", "المستوردات", ["#homeImports"]],
+    ["📦", "المشتريات والمخزن", ["فواتير الشراء", "الموردين", "المخزن"]],
     ["📅", "المواعيد", ["#homeAppt"]],
     ["🪜", "حسابات الدرج", ["حسابات الدرج"]],
     ["🔔", "المتابعة", ["#homeNews", "#homeBoard", "الشركاء"]]
