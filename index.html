@@ -9205,6 +9205,7 @@ function openStairs() {
           if (!role) { localStorage.removeItem("cloudRole:" + email); throw new Error("denied"); }
           localStorage.setItem("cloudRole:" + email, role);
         } catch (e) {
+          if (window.workerPortal && await window.workerPortal(email)) return;
           role = (!navigator.onLine || e.code === "unavailable") && localStorage.getItem("cloudRole:" + email);
           if (!role) throw e;
         }
@@ -10257,6 +10258,7 @@ function account(w){
   const earned=days.reduce((s,a)=>s+calc(a).pay,0), bonus=sum("bonus"), cut=sum("cut"), paid=sum("advance")+sum("pay");
   return{days,pays,earned,bonus,cut,paid,left:R(earned+bonus-cut-paid)};
 }
+window.staffAccount=account;window.staffCalc=calc;window.staffCfg=cfg;
 const save=async()=>{await persistState(true);renderAll()};
 const worker=id=>L("workers").find(w=>w.id===id);
 function modal(title,body){
@@ -10270,7 +10272,8 @@ window.openStaff=function(d){
   const rec=w=>L("attendance").find(a=>a.id===w.id+"_"+day);
   const cards=list.map(w=>{const a=rec(w),c=a?calc(a):null,left=account(w).left;
     const cls=!a?"":a.off?"off":a.out?"done":"in";
-    const state=!a?"لسه متسجلش":a.off?"غايب":`حضر ${a.in}${a.out?` • انصرف ${a.out}`:""}`;
+    const map=a&&a.loc&&Number.isFinite(a.loc.lat)&&Number.isFinite(a.loc.lng)?` <a href="https://maps.google.com/?q=${a.loc.lat},${a.loc.lng}" target="_blank">📍 مكانه</a>`:"";
+    const state=!a?"لسه متسجلش":a.off?"غايب":`حضر ${a.in}${a.out?` • انصرف ${a.out}`:""}${map}`;
     const extra=a&&a.out?`${c.late?` • تأخير ${hm(c.late)}`:""}${c.extra?` • إضافي ${hm(c.extra)}`:""} • يوميته ${f(c.pay)}`:"";
     return `<div class="st-card ${cls}"><div class="st-row"><b>👷 ${escapeHtml(w.name)}</b><span style="font-size:.8rem">${escapeHtml(w.job||"")} • ${f(w.wage)} ج</span></div>
     <div style="font-size:.85rem">${state}${extra}</div><div style="font-weight:900;color:${left<0?"#dc2626":"#0f766e"}">${left<0?"عليه":"له"} ${f(Math.abs(left))} ج.م</div>
@@ -10300,10 +10303,10 @@ function times(id){
 }
 function edit(id){
   const w=id?worker(id):{name:"",job:"صنايعي",wage:""};
-  modal(id?"✏️ تعديل بيانات":"➕ عامل جديد",`<label>الاسم</label><input id="stName" class="form-control" value="${escapeHtml(w.name)}"><label>الشغلانة</label><input id="stJob" class="form-control" value="${escapeHtml(w.job||"")}"><label>اليومية (جنيه)</label><input type="number" id="stWage" class="form-control" value="${w.wage}">
+  modal(id?"✏️ تعديل بيانات":"➕ عامل جديد",`<label>الاسم</label><input id="stName" class="form-control" value="${escapeHtml(w.name)}"><label>الشغلانة</label><input id="stJob" class="form-control" value="${escapeHtml(w.job||"")}"><label>اليومية (جنيه)</label><input type="number" id="stWage" class="form-control" value="${w.wage}"><label>إيميل جوجل بتاعه (عشان يبصم من تليفونه)</label><input type="email" id="stMail" class="form-control" dir="ltr" value="${escapeHtml(w.email||"")}">
   <button type="button" class="btn btn-tx" id="stSave" style="width:100%;margin-top:10px">💾 حفظ</button>${id?'<button type="button" class="btn btn-ledger" id="stGone" style="width:100%;margin-top:8px">ساب الشغل (يختفي من القايمة)</button>':""}`);
   $("stSave").onclick=async()=>{const name=$("stName").value.trim(),wage=Number($("stWage").value);if(!name||!(wage>0))return alert("اكتب الاسم واليومية");
-    const d={name,wage,job:$("stJob").value.trim()};if(id)Object.assign(worker(id),d);else L("workers").push({id:"w_"+Date.now(),...d});await save();openStaff(day)};
+    const d={name,wage,job:$("stJob").value.trim(),email:$("stMail").value.trim().toLowerCase()};if(id)Object.assign(worker(id),d);else L("workers").push({id:"w_"+Date.now(),...d});await save();openStaff(day)};
   if(id)$("stGone").onclick=async()=>{if(!confirm("يختفي من القايمة؟ حسابه هيفضل محفوظ."))return;worker(id).gone=true;await save();openStaff(day)};
 }
 function rule(){
@@ -10514,6 +10517,74 @@ const MENU=[
 window.openMenus=function(){const m=box("🗂️ القوائم",MENU.map(([h,items],a)=>`<details class="ledger-box-card" style="margin-bottom:6px"><summary style="font-weight:900;padding:8px 0">${h}</summary>${items.map(([l],b)=>`<button type="button" class="btn btn-ledger" style="width:100%;margin-top:6px;padding:11px" data-m="${a}_${b}">${l}</button>`).join("")}</details>`).join(""));
   m.querySelectorAll("[data-m]").forEach(x=>x.onclick=()=>{const[a,b]=x.dataset.m.split("_");closeModal("mnModal");MENU[a][1][b][1]()})};
 const t=document.createElement("button");t.type="button";t.className="home-tile";t.style.gridColumn="1 / -1";t.innerHTML='<div style="font-size:1.8rem">🗂️</div>القوائم';t.onclick=()=>openMenus();$("quadGrid").appendChild(t);
+})();
+</script>
+<script>
+(function(){
+const db=()=>firebase.firestore(), ts=()=>firebase.firestore.FieldValue.serverTimestamp();
+const hm=d=>`${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+const day=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const where=()=>new Promise(ok=>{if(!navigator.geolocation)return ok(null);navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude}),()=>ok(null),{timeout:8000})});
+/* ===== شاشة العامل ===== */
+window.workerPortal=async function(email){
+  let me;try{const d=await db().doc("workers/"+email).get();if(!d.exists)return false;me=d.data()}catch(e){return false}
+  document.getElementById("cloudGate").style.display="none";
+  const el=document.createElement("div");el.id="workerView";el.style.cssText="position:fixed;inset:0;z-index:400000;background:#f1f5f9;color:#111;overflow:auto;padding:16px";document.body.appendChild(el);
+  let today=null,busy=false,err="";
+  const draw=()=>{
+    const tin=today&&today.tin, tout=today&&today.tout, t=x=>x&&x.toDate?hm(x.toDate()):"…";
+    const btn=(id,text,color)=>`<button id="${id}" ${busy?"disabled":""} style="width:100%;padding:22px;font-size:1.4rem;font-weight:900;border:0;border-radius:18px;background:${color};color:#fff;margin:10px 0">${busy?"لحظة…":text}</button>`;
+    el.innerHTML=`<h2 style="text-align:center">👷 ${escapeHtml(me.name||"")}</h2>
+    <p style="text-align:center;font-weight:800">${tin?`حضرت ${t(today.tin)}`:"لسه ما سجلتش النهاردة"}${tout?` • انصرفت ${t(today.tout)}`:""}</p>
+    ${!tin?btn("wkIn","✅ حضرت","#15803d"):!tout?btn("wkOut","🚪 انصرفت","#b45309"):'<p style="text-align:center">يومك اتسجل 👍</p>'}
+    <p style="color:#b91c1c;text-align:center">${err}</p>
+    <div style="background:#fff;border-radius:14px;padding:14px;font-weight:900;text-align:center;font-size:1.2rem">${me.left<0?"عليك":"ليك"} ${formatMoney(Math.abs(me.left||0))} ج.م</div>
+    ${(me.rows||[]).map(r=>`<div style="background:#fff;border-radius:10px;padding:9px;margin-top:6px">${escapeHtml(r)}</div>`).join("")}
+    <button id="wkExit" style="width:100%;margin-top:14px;padding:10px">خروج من الحساب</button>`;
+    const go=(id,fn)=>{const b=document.getElementById(id);if(b)b.onclick=fn};
+    go("wkIn",()=>punch(false));go("wkOut",()=>punch(true));go("wkExit",()=>{if(confirm("تخرج من حسابك؟"))firebase.auth().signOut().then(()=>location.reload())});
+  };
+  async function punch(out){
+    if(!navigator.onLine){err="لازم يكون عندك نت عشان تسجل";return draw()}
+    busy=true;err="";draw();
+    try{const loc=await where(),date=out?today.date:day(new Date()),ref=db().doc(`punches/${email}_${date}`);
+      if(out)await ref.update({tout:ts(),...(loc?{locOut:loc}:{})});else await ref.set({email,date,tin:ts(),...(loc?{loc}:{})});
+    }catch(e){err="التسجيل ما اتمش، كلم صاحب المحل"}
+    busy=false;draw();
+  }
+  db().collection("punches").where("email","==",email).onSnapshot(q=>{
+    const all=q.docs.map(d=>d.data()), d=day(new Date());today=all.find(x=>x.date===d)||null;draw()},()=>{err="مقدرتش أقرا التسجيلات";draw()});
+  db().doc("workers/"+email).onSnapshot(d=>{if(d.exists){me=d.data();draw()}},()=>{});
+  draw();return true;
+};
+/* ===== عند صاحب المحل والشركاء ===== */
+const sent=new Map();let watching=false;
+async function importPunches(docs){
+  let changed=false;const seen=appState.punchSeen||(appState.punchSeen=[]), att=appState.attendance||(appState.attendance=[]);
+  docs.forEach(doc=>{const p=doc.data(),w=(appState.workers||[]).find(x=>x.email&&x.email===p.email);if(!w||!p.tin)return;
+    const when=p.tin.toDate(),date=day(when),id=w.id+"_"+date;let a=att.find(x=>x.id===id);
+    if(!seen.includes(doc.id+":in")){seen.push(doc.id+":in");changed=true;
+      if(!a){a={id,wid:w.id,date,wage:w.wage,rule:staffCfg(),in:hm(when),out:"",loc:p.loc||null,by:"بصمة العامل"};att.push(a)}}
+    if(p.tout&&!seen.includes(doc.id+":out")){seen.push(doc.id+":out");changed=true;if(a&&!a.out&&!a.off)a.out=hm(p.tout.toDate())}
+  });
+  if(changed){appState.punchSeen=seen.slice(-600);await persistState(true);renderAll()}
+}
+async function publish(){
+  const role=window.cloudRoleOf&&cloudRoleOf();if(window.offlineMode||(role!=="owner"&&role!=="editor"))return;
+  if(!watching){watching=true;db().collection("punches").onSnapshot(q=>importPunches(q.docs.filter(d=>!d.metadata.hasPendingWrites)),()=>{watching=false})}
+  const list=(appState.workers||[]).filter(w=>w.email&&!w.gone), mails=list.map(w=>w.email);
+  for(const w of list){const c=staffAccount(w);
+    const rows=c.days.map(a=>({d:a.date,t:a.off?"غياب":`${a.in}${a.out?" - "+a.out:""}${a.out?" • "+formatMoney(staffCalc(a).pay)+" ج":""}`}))
+      .concat(c.pays.map(p=>({d:p.date,t:`${{advance:"سلفة",pay:"قبض",bonus:"مكافأة",cut:"خصم"}[p.type]} ${formatMoney(p.amount)} ج`})))
+      .sort((a,b)=>b.d.localeCompare(a.d)).slice(0,40).map(r=>`${r.d} • ${r.t}`);
+    const data={name:w.name,left:c.left,rows},key=JSON.stringify(data);
+    if(sent.get(w.email)!==key){try{await db().doc("workers/"+w.email).set(data);sent.set(w.email,key)}catch(e){}}
+  }
+  const old=appState.workerMails||[];
+  for(const m of old)if(!mails.includes(m)){try{await db().doc("workers/"+m).delete()}catch(e){return}}
+  if(JSON.stringify(old)!==JSON.stringify(mails)){appState.workerMails=mails;await persistState(true)}
+}
+setInterval(publish,8000);
 })();
 </script>
 </body>
