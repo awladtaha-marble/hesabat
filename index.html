@@ -10374,13 +10374,147 @@ window.openReport=function(kind,from,to){
 };
 const grid=$("groupGrid");
 const q=document.createElement("div");q.id="quadGrid";
-[["🧾","فاتورة بيع",()=>openMarbleInvoiceModal()],["📥","فاتورة شراء",()=>openPurchaseInvoiceModal()],["📈","تقرير المبيعات",()=>openReport("sale")],["📉","تقرير المشتريات",()=>openReport("buy")]].forEach(([icon,label,go])=>{
+[["🧾","فاتورة بيع",()=>openMarbleInvoiceModal()],["📥","فاتورة شراء",()=>openPurchaseInvoiceModal()],["🗓️","فواتير اليوم",()=>openToday()],["🧮","إجمالي حسابات العملاء",()=>openTotals()]].forEach(([icon,label,go])=>{
   const b=document.createElement("button");b.type="button";b.className="home-tile";b.innerHTML=`<div style="font-size:1.8rem">${icon}</div>${label}`;b.onclick=go;q.appendChild(b)});
 grid.parentNode.insertBefore(q,grid);
+const low=document.createElement("div");low.id="repGrid";low.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0";
+[["📈","تقرير المبيعات","sale"],["📉","تقرير المشتريات","buy"]].forEach(([icon,label,kind])=>{
+  const b=document.createElement("button");b.type="button";b.className="home-tile";b.style.cssText="min-height:104px;font-weight:900;text-align:center";b.innerHTML=`<div style="font-size:1.8rem">${icon}</div>${label}`;b.onclick=()=>openReport(kind);low.appendChild(b)});
+grid.parentNode.insertBefore(low,grid.nextSibling);
+function box(title,body){
+  let m=$("tdModal");if(!m){m=document.createElement("div");m.id="tdModal";m.className="modal-backdrop";document.body.appendChild(m)}
+  m.innerHTML=`<div class="modal"><div class="modal-header"><h2>${title}</h2><button type="button" class="close-btn" onclick="closeModal('tdModal')">✕</button></div>${body}</div>`;openModal("tdModal");return m;
+}
+const card=(i,html)=>`<div class="ledger-box-card" data-i="${i}" style="margin-bottom:5px;cursor:pointer">${html}</div>`;
+window.openToday=function(){
+  const t=todayStr(),rows=[];
+  if(!blocked("sales"))appState.customers.forEach(c=>(c.transactions||[]).forEach(x=>{if(x.type==="invoice"&&x.date===t)rows.push({kind:"بيع",name:c.name,amount:Number(x.amount||0),go:()=>openCustomerDetailModal(c.id)})}));
+  if(!blocked("buy"))(appState.purchaseInvoices||[]).forEach(p=>{if(p.date===t)rows.push({kind:"شراء",name:p.supplier||"مورد غير محدد",amount:Number(p.totalAmount||0),go:()=>purImage(p.id)})});
+  const sum=k=>rows.filter(r=>r.kind===k).reduce((a,r)=>a+r.amount,0);
+  const head=[`بيع النهاردة: ${f(sum("بيع"))} ج.م`,`شراء النهاردة: ${f(sum("شراء"))} ج.م`];
+  const m=box("🗓️ فواتير اليوم",`<div class="ledger-box-card" style="font-weight:900;line-height:2">${head.join("<br>")}</div>
+  <button type="button" class="btn btn-wa" id="tdShare" style="width:100%;margin:8px 0">🖼️ صورة للمشاركة</button>
+  ${rows.map((r,i)=>card(i,`${r.kind==="بيع"?"🧾":"📥"} ${r.kind} • ${escapeHtml(r.name)}<br><b>${f(r.amount)} ج.م</b>`)).join("")||"<p>مفيش فواتير النهاردة.</p>"}`);
+  m.querySelectorAll("[data-i]").forEach(d=>d.onclick=()=>{closeModal("tdModal");rows[d.dataset.i].go()});
+  $("tdShare").onclick=()=>{closeModal("tdModal");picturePage("فواتير اليوم",[`التاريخ: ${t}`],rows.map(r=>`${r.kind} • ${r.name} • ${f(r.amount)} ج.م`),head,`fawateer_${t}.png`)};
+};
+window.openStatement=function(id){
+  if(blocked("cust"))return alert("🔒 القسم ده مقفول على حسابك");
+  const c=appState.customers.find(x=>x.id===id);if(!c)return;
+  const NAMES={invoice:"فاتورة",payment:"دفعة",discount:"خصم"};let bal=0;
+  const rows=(c.transactions||[]).filter(t=>NAMES[t.type]).sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.type==="invoice"?-1:1)).map(t=>{
+    const a=Number(t.amount||0);bal=Math.round((bal+(t.type==="invoice"?a:-a))*100)/100;
+    return{d:t.date,type:t.type,text:`${NAMES[t.type]} ${f(a)}`,note:t.note||"",bal}});
+  const r=calcCustomerTotals(c),state=r.net>0?`الباقي عليه: ${f(r.net)} ج.م`:r.net<0?`ليه عندنا: ${f(-r.net)} ج.م`:"الحساب خالص";
+  const head=[`إجمالي الفواتير: ${f(r.total)} ج.م`,`المدفوع: ${f(r.paid)} ج.م`,`الخصومات: ${f(r.discount)} ج.م`,state];
+  const m=box(`📒 ${escapeHtml(c.name)}`,`<div class="ledger-box-card" style="font-weight:900;line-height:2">${head.join("<br>")}</div>
+  <button type="button" class="btn btn-wa" id="tdShare" style="width:100%;margin:8px 0">🖼️ صورة الكشف للمشاركة</button>
+  <button type="button" class="btn btn-tx" id="tdOpen" style="width:100%;margin-bottom:8px">👤 افتح حسابه (دفعة / تعديل)</button>
+  ${rows.map(x=>`<div class="ledger-box-card" style="margin-bottom:5px;font-size:.85rem">${x.d}<br><b style="color:${x.type==="invoice"?"#dc2626":"#15803d"}">${x.text}</b> • الرصيد ${f(x.bal)}${x.note?`<br><small>${escapeHtml(x.note)}</small>`:""}</div>`).join("")||"<p>مفيش حركات.</p>"}`);
+  $("tdOpen").onclick=()=>{closeModal("tdModal");openCustomerDetailModal(id)};
+  $("tdShare").onclick=()=>{closeModal("tdModal");picturePage("كشف حساب عميل",[`العميل: ${c.name}`,`لحد يوم: ${todayStr()}`,...head],rows.map(x=>`${x.d} • ${x.text} • الرصيد ${f(x.bal)}`),[state],`kashf_${todayStr()}.png`);activeReceiptCustId=id};
+};
+window.pickStatement=function(){
+  if(blocked("cust"))return alert("🔒 القسم ده مقفول على حسابك");
+  const list=appState.customers.slice().sort((a,b)=>a.name.localeCompare(b.name,"ar"));
+  const m=box("🔎 كشف حساب عميل",`<input type="search" id="tdFind" class="form-control" placeholder="اكتب اسم العميل أو موبايله">
+  ${list.map((c,i)=>{const n=calcCustomerTotals(c).net;return card(i,`<b>${escapeHtml(c.name)}</b> <span style="float:left">${n>0?"عليه "+f(n):n<0?"له "+f(-n):"خالص"}</span>`)}).join("")}`);
+  m.querySelectorAll("[data-i]").forEach(d=>d.onclick=()=>openStatement(list[d.dataset.i].id));
+  $("tdFind").oninput=e=>{const v=e.target.value.trim(),q=normalizeArabicName(v);m.querySelectorAll("[data-i]").forEach(d=>{const c=list[d.dataset.i];d.style.display=normalizeArabicName(c.name).includes(q)||(v&&String(c.phone||"").includes(v))?"":"none"})};
+};
+const one=document.createElement("button");one.type="button";one.className="home-tile";one.style.gridColumn="1 / -1";one.innerHTML='<div style="font-size:1.8rem">🔎</div>كشف حساب عميل';one.onclick=()=>pickStatement();q.appendChild(one);
+window.openTotals=function(){
+  if(blocked("cust"))return alert("🔒 القسم ده مقفول على حسابك");
+  const rows=appState.customers.map(c=>({c,...calcCustomerTotals(c)})).filter(r=>r.total||r.paid||r.discount).sort((a,b)=>b.net-a.net);
+  const sum=k=>rows.reduce((a,r)=>a+r[k],0);
+  const head=[`عدد العملاء: ${rows.length}`,`إجمالي الفواتير: ${f(sum("total"))} ج.م`,`المدفوع: ${f(sum("paid"))} ج.م`,`الخصومات: ${f(sum("discount"))} ج.م`,`الباقي عليهم: ${f(sum("remaining"))} ج.م`,`ليهم عندنا: ${f(sum("credit"))} ج.م`];
+  const line=r=>`فواتير ${f(r.total)} • دفع ${f(r.paid)}${r.discount?` • خصم ${f(r.discount)}`:""} • ${r.net>0?"عليه "+f(r.net):r.net<0?"له "+f(-r.net):"خالص"}`;
+  const m=box("🧮 إجمالي حسابات العملاء",`<div class="ledger-box-card" style="font-weight:900;line-height:2">${head.join("<br>")}</div>
+  <button type="button" class="btn btn-wa" id="tdShare" style="width:100%;margin:8px 0">🖼️ صورة للمشاركة</button>
+  <input type="search" id="tdFind" class="form-control" placeholder="دوّر على اسم">
+  ${rows.map((r,i)=>card(i,`<b>${escapeHtml(r.c.name)}</b><br><span style="font-size:.85rem">${line(r)}</span>`)).join("")||"<p>مفيش حسابات.</p>"}`);
+  m.querySelectorAll("[data-i]").forEach(d=>d.onclick=()=>{closeModal("tdModal");openStatement(rows[d.dataset.i].c.id)});
+  $("tdFind").oninput=e=>{const q=normalizeArabicName(e.target.value.trim());m.querySelectorAll("[data-i]").forEach(d=>d.style.display=normalizeArabicName(rows[d.dataset.i].c.name).includes(q)?"":"none")};
+  $("tdShare").onclick=()=>{closeModal("tdModal");picturePage("إجمالي حسابات العملاء",[`لحد يوم: ${todayStr()}`,...head],rows.map(r=>`${r.c.name}: ${line(r)}`),[head[4]],`hesabat_${todayStr()}.png`)};
+};
 })();
 </script>
 <script>
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+<script>
+(function () {
+  // الزباين فوق على طول، والتنبيهات وأكبر 5 مبالغ والأرقام تحتهم
+  const list = document.getElementById("customersList"), box = list.parentNode;
+  const controls = box.querySelector(":scope > .controls");
+  const top = [document.getElementById("homeBack"), document.getElementById("homeDash")].find((e) => e && e.parentNode === box);
+  const before = top ? top.nextSibling : box.firstChild;
+  box.insertBefore(controls, before);
+  box.insertBefore(list, controls.nextSibling);
+})();
+</script>
+<script>
+(function(){
+const $=i=>document.getElementById(i), f=n=>formatMoney(Math.round(n*100)/100), N=v=>Number(v||0);
+const no=k=>window.cloudRoleOf&&cloudRoleOf()!=="owner"&&((appState.settings.perms||{})[window.cloudEmail]||[]).includes(k);
+const lock=()=>alert("🔒 القسم ده مقفول على حسابك");
+function box(title,body){let m=$("mnModal");if(!m){m=document.createElement("div");m.id="mnModal";m.className="modal-backdrop";document.body.appendChild(m)}
+  m.innerHTML=`<div class="modal"><div class="modal-header"><h2>${title}</h2><button type="button" class="close-btn" onclick="closeModal('mnModal')">✕</button></div>${body}</div>`;openModal("mnModal");return m}
+const card=h=>`<div class="ledger-box-card" style="margin-bottom:5px">${h}</div>`;
+const sales=()=>appState.customers.flatMap(c=>(c.transactions||[]).filter(t=>t.type==="invoice").map(t=>({...t,name:c.name})));
+const qty=it=>N(it.areaM2)||N(it.qty)||N(it.count)||1;
+// تقرير بفترة
+function period(title,build,from,to){
+  if(from===undefined){from=todayStr().slice(0,8)+"01";to=todayStr()}
+  const inR=d=>(!from||d>=from)&&(!to||d<=to);
+  const m=box(title,`<div class="grid-2"><div><label>من يوم</label><input type="date" id="mnF" class="form-control" value="${from}"></div><div><label>لحد يوم</label><input type="date" id="mnT" class="form-control" value="${to}"></div></div>${build(inR)}`);
+  m.querySelectorAll("input[type=date]").forEach(i=>i.onchange=()=>period(title,build,$("mnF").value,$("mnT").value));
+}
+function position(){ if(no("money"))return lock();
+  period("💼 موقف فترة",inR=>{const sum=(a,k)=>a.filter(x=>inR(x.date)).reduce((s,x)=>s+N(x[k]),0), cash=cashEntries().filter(e=>inR(e.date));
+    const inn=cash.filter(e=>e.amount>0).reduce((s,e)=>s+e.amount,0), out=-cash.filter(e=>e.amount<0).reduce((s,e)=>s+e.amount,0);
+    return card(`<div style="line-height:2.2;font-weight:900">المبيعات: ${f(sum(sales(),"amount"))} ج<br>المشتريات: ${f(sum(appState.purchaseInvoices||[],"totalAmount"))} ج<br>دخل الخزن: ${f(inn)} ج<br>خرج من الخزن: ${f(out)} ج<br>صافي حركة الفلوس: ${f(inn-out)} ج</div>`)})}
+function profit(){ if(no("money"))return lock();
+  const cost=new Map((appState.savedItems||[]).map(i=>[i.name,N(i.avgCost)]));
+  period("📈 أرباح فواتير البيع",inR=>{let total=0;const rows=sales().filter(t=>inR(t.date)).sort((a,b)=>b.date.localeCompare(a.date)).map(t=>{
+      const items=t.items||[];if(!items.length||items.some(i=>!cost.get(i.name)))return card(`${t.date} • ${escapeHtml(t.name)} • ${f(N(t.amount))}<br><small>من غير تكلفة مسجلة، مش محسوبة</small>`);
+      const p=N(t.amount)-items.reduce((s,i)=>s+qty(i)*cost.get(i.name),0);total+=p;
+      return card(`${t.date} • ${escapeHtml(t.name)} • ${f(N(t.amount))}<br><b style="color:${p<0?"#dc2626":"#15803d"}">ربح تقريبي ${f(p)}</b>`)});
+    return card(`<b>إجمالي الربح التقريبي: ${f(total)} ج</b><br><small>على متوسط التكلفة الحالي</small>`)+rows.join("")})}
+const names=()=>(appState.savedItems||[]).map(i=>i.name).sort((a,b)=>a.localeCompare(b,"ar"));
+function itemMoves(){ if(no("buy"))return lock();
+  const m=box("📦 حركة صنف",`<select id="mnItem" class="form-control"><option value="">اختار الصنف</option>${names().map(n=>`<option>${escapeHtml(n)}</option>`).join("")}</select><div id="mnOut"></div>`);
+  $("mnItem").onchange=e=>{const n=e.target.value,rows=[];
+    sales().forEach(t=>(t.items||[]).forEach(i=>{if(i.name===n)rows.push({d:t.date,h:`🧾 بيع لـ ${escapeHtml(t.name)} • ${f(qty(i))} × ${f(N(i.price))}`})}));
+    (appState.purchaseInvoices||[]).forEach(p=>(p.items||[]).forEach(i=>{if(i.name===n)rows.push({d:p.date,h:`📥 شراء من ${escapeHtml(p.supplier||"")} • ${f(qty(i))} × ${f(N(i.costPrice))}`})}));
+    $("mnOut").innerHTML=rows.sort((a,b)=>b.d.localeCompare(a.d)).map(r=>card(`${r.d} • ${r.h}`)).join("")||"<p>مفيش حركة.</p>"};
+}
+function prices(){
+  const show=!no("money"), m=box("🏷️ معرفة سعر البيع",`<input type="search" id="mnQ" class="form-control" placeholder="اسم الصنف">${(appState.savedItems||[]).map(i=>card(`<b>${escapeHtml(i.name)}</b><br>سعر البيع: ${f(N(i.lastPrice))}${show?` • التكلفة: ${f(N(i.avgCost))}`:""}`)).join("")}`);
+  $("mnQ").oninput=e=>m.querySelectorAll(".ledger-box-card").forEach(d=>d.style.display=normalizeArabicName(d.querySelector("b").textContent).includes(normalizeArabicName(e.target.value.trim()))?"":"none");
+}
+async function allPrices(){
+  if(window.cloudRoleOf&&cloudRoleOf()!=="owner")return alert("تغيير كل الأسعار لصاحب المحل بس");
+  const p=Number(prompt("نسبة تغيير أسعار البيع لكل الأصناف %\n(10 = زيادة، -5 = تخفيض)"));
+  if(!p||p<=-100||p>200||!confirm(`تغير أسعار ${(appState.savedItems||[]).length} صنف بنسبة ${p}%؟`))return;
+  appState.savedItems.forEach(i=>i.lastPrice=Math.round(N(i.lastPrice)*(1+p/100)*100)/100);await persistState(true);renderAll();prices();
+}
+function attendance(){ if(no("staff"))return lock();
+  period("👷 حضور العمال في فترة",inR=>(appState.workers||[]).map(w=>{const d=(appState.attendance||[]).filter(a=>a.wid===w.id&&inR(a.date));
+    return card(`<b>${escapeHtml(w.name)}</b> • حضر ${d.filter(a=>!a.off).length} يوم • غاب ${d.filter(a=>a.off).length}`)}).join("")||"<p>مفيش عمال متسجلين.</p>")}
+const voucher=t=>()=>{openVoucherModal();setVoucherType(t)}, tap=id=>()=>$(id)?$(id).click():alert("مش متاح");
+const MENU=[
+ ["🧾 الفواتير",[["فاتورة مشتريات",()=>openPurchaseInvoiceModal()],["فاتورة مبيعات",()=>openMarbleInvoiceModal()],["سجل المبيعات",()=>openInvoicesArchiveModal()],["سجل المشتريات",()=>openInventoryModal("purchases")],["فواتير عميل محدد",()=>pickStatement()],["زيادة وعجز الجرد",()=>openInventoryModal()]]],
+ ["💵 أذون القبض والصرف",[["إذن قبض",voucher("in")],["إذن صرف",voucher("out")],["استحقاق وحافز الموظفين",()=>openStaff()],["حركة فلوس بين الخزن",()=>openSafeModal()]]],
+ ["💼 تقارير المدير",[["الموقف المالي",()=>openNetModal()],["موقف يومي",()=>openToday()],["موقف من يوم ليوم / شهري",position],["أرباح فواتير البيع",profit]]],
+ ["📒 تقارير الحسابات",[["جدول الحسابات",()=>openTotals()],["حركة حساب تفصيلي",()=>pickStatement()],["معرفة سعر البيع",prices],["تسجيل حضور العمال",()=>openStaff()],["حضور العمال في فترة",attendance]]],
+ ["📦 تقارير الأصناف",[["جدول الأصناف",()=>openInventoryModal()],["صنف تفصيلي",itemMoves],["المستوردات",tap("homeImports")]]],
+ ["⚙️ الإعدادات",[["تغيير أسعار كل الأصناف",allPrices],["نسخة احتياطية واسترجاع",()=>openBackupModal()],["ملاحظات",tap("homeBoard")],["الصلاحيات",()=>openPerms()]]]
+];
+window.openMenus=function(){const m=box("🗂️ القوائم",MENU.map(([h,items],a)=>`<details class="ledger-box-card" style="margin-bottom:6px"><summary style="font-weight:900;padding:8px 0">${h}</summary>${items.map(([l],b)=>`<button type="button" class="btn btn-ledger" style="width:100%;margin-top:6px;padding:11px" data-m="${a}_${b}">${l}</button>`).join("")}</details>`).join(""));
+  m.querySelectorAll("[data-m]").forEach(x=>x.onclick=()=>{const[a,b]=x.dataset.m.split("_");closeModal("mnModal");MENU[a][1][b][1]()})};
+const t=document.createElement("button");t.type="button";t.className="home-tile";t.style.gridColumn="1 / -1";t.innerHTML='<div style="font-size:1.8rem">🗂️</div>القوائم';t.onclick=()=>openMenus();$("quadGrid").appendChild(t);
+})();
 </script>
 </body>
 </html>
