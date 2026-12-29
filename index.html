@@ -9083,13 +9083,37 @@ function openStairs() {
   persistState = async function (saveSnapshot = true) {
     await localSave(saveSnapshot);
     if (ready) push();
+    else if (window.offlineMode && role !== "viewer") set("cloudPending", "1");
   };
   window.addEventListener("online", () => ready && push());
   document.getElementById("cloudStatus").onclick = push;
 
+  function showOffline() {
+    window.offlineMode = true;
+    renderAll();
+    document.getElementById("cloudGate").style.display = "none";
+    document.getElementById("cloudPartners").style.display = role === "owner" ? "" : "none";
+    document.getElementById("cloudPartners").onclick = () => alert("محتاج نت عشان تضيف شركاء");
+    let bar = document.getElementById("offBar");
+    if (!bar) { bar = document.createElement("div"); bar.id = "offBar"; bar.style.cssText = "position:fixed;bottom:8px;left:8px;background:#b45309;color:#fff;border-radius:999px;padding:8px 14px;font-weight:800;z-index:60"; document.body.appendChild(bar); }
+    bar.textContent = "📴 من غير نت: شغلك بيتحفظ هنا";
+    // لما النت يرجع نعيد الفتح عشان المزامنة والدمج يشتغلوا، من غير ما نقطع شاشة مفتوحة
+    setInterval(async () => {
+      if (!navigator.onLine || document.querySelector(".modal-backdrop.open")) return;
+      try { await metaRef.get({ source: "server" }); location.reload(); } catch (e) {}
+    }, 5000);
+  }
+
   async function start() {
     await hydrateState();
-    const remote = await readRemote();
+    let remote;
+    try {
+      if (!navigator.onLine) throw { code: "unavailable" };
+      remote = await readRemote();
+    } catch (e) {
+      if (get("cloudRev") && (!navigator.onLine || e.code === "unavailable")) return showOffline();
+      throw e;
+    }
     const pending = get("cloudPending") === "1";
     if (!remote) {
       if (role !== "owner") return gateMsg("لسه صاحب المحل مرفعش البيانات. جرب بعدين.");
@@ -9174,9 +9198,16 @@ function openStairs() {
     try {
       if (email === OWNER) role = "owner";
       else {
-        const a = (await accessRef.get()).data();
-        role = a.editors.includes(email) ? "editor" : a.viewers.includes(email) ? "viewer" : null;
-        if (!role) throw new Error("denied");
+        try {
+          if (!navigator.onLine) throw { code: "unavailable" };
+          const a = (await accessRef.get()).data();
+          role = a.editors.includes(email) ? "editor" : a.viewers.includes(email) ? "viewer" : null;
+          if (!role) { localStorage.removeItem("cloudRole:" + email); throw new Error("denied"); }
+          localStorage.setItem("cloudRole:" + email, role);
+        } catch (e) {
+          role = (!navigator.onLine || e.code === "unavailable") && localStorage.getItem("cloudRole:" + email);
+          if (!role) throw e;
+        }
       }
       await start();
     } catch (e) {
@@ -9888,8 +9919,8 @@ async function invoiceToQuote(custId, txId) {
   const dash = document.getElementById("homeDash");
   const source = (name) => name.startsWith("#") ? document.querySelector(name) : [...dash.querySelectorAll(".home-grid .home-tile")].find((b) => b.textContent.includes(name));
   const groups = [
-    ["🧾", "المبيعات", ["فواتير المبيعات"]],
-    ["👥", "العملاء", ["العملاء", "#homeRemind", "#homePromise"]],
+    ["👥", "حسابات العملاء", ["العملاء", "#homeRemind", "#homePromise"]],
+    ["🏭", "حسابات الموردين", ["الموردين"]],
     ["📝", "فاتورة مؤقتة", ["#homeQuote"]],
     ["⬇️", "إذن قبض", ["إذن قبض"]],
     ["⬆️", "إذن صرف", ["إذن صرف"]],
@@ -9899,7 +9930,7 @@ async function invoiceToQuote(custId, txId) {
     ["📒", "اليومية", ["#homeDaily"]],
     ["📊", "تقفيلة اليوم", ["#homeClosing"]],
     ["🌍", "المستوردات", ["#homeImports"]],
-    ["📦", "المشتريات والمخزن", ["فواتير الشراء", "الموردين", "المخزن"]],
+    ["📦", "المخزن", ["المخزن"]],
     ["📅", "المواعيد", ["#homeAppt", "#homeJobs"]],
     ["👷", "العمال", ["#homeStaff"]],
     ["🪜", "حسابات الدرج", ["حسابات الدرج"]],
@@ -9930,7 +9961,7 @@ async function invoiceToQuote(custId, txId) {
   }
   const count = (sel) => Number((((document.querySelector(sel) || {}).textContent || "").match(/\d+\)?\s*$/) || ["0"])[0].replace(")", ""));
   function draw() {
-    const counts = { "المواعيد": apptSoon(), "العملاء": count("#homeRemind") + count("#homePromise"), "المتابعة": count("#homeNews") };
+    const counts = { "المواعيد": apptSoon(), "حسابات العملاء": count("#homeRemind") + count("#homePromise"), "المتابعة": count("#homeNews") };
     grid.innerHTML = "";
     groups.forEach((g) => {
       const b = document.createElement("button");
@@ -9953,10 +9984,10 @@ async function invoiceToQuote(custId, txId) {
 (function(){
 const SEC=[
  ["sales","🧾 المبيعات والفواتير",["المبيعات","فاتورة مؤقتة"],["openMarbleInvoiceModal","openEditInvoice","openInvoicesArchiveModal","openQuotes"],["homeNew","homeQuote"]],
- ["cust","👥 العملاء وحساباتهم",["العملاء","أنا خدت فلوس"],["openCustomerDetailModal","openLedgerModal","openTxModal","openCustomerModal","openBulkReminderModal"],["homeRemind","homePromise","homeQuick"]],
+ ["cust","👥 العملاء وحساباتهم",["العملاء","حسابات العملاء","أنا خدت فلوس"],["openCustomerDetailModal","openLedgerModal","openTxModal","openCustomerModal","openBulkReminderModal"],["homeRemind","homePromise","homeQuick"]],
  ["vouch","⬆️ إذن قبض وصرف",["إذن قبض","إذن صرف"],["openVoucherModal"],[]],
  ["safe","🔐 الخزنة",["الخزنة"],["openSafeModal"],[]],
- ["buy","📦 المشتريات والمخزن",["المشتريات والمخزن","المستوردات"],["openPurchaseInvoiceModal","openInventoryModal"],["homeImports"]],
+ ["buy","📦 المشتريات والمخزن",["المخزن","حسابات الموردين","المستوردات"],["openPurchaseInvoiceModal","openInventoryModal"],["homeImports"]],
  ["money","📊 التقارير والأرقام والمصروفات",["المصروفات","اليومية","تقفيلة اليوم"],["openCollectionReportModal","openNetModal"],["homeDaily","homeClosing"]],
  ["appt","📅 المواعيد ومتابعة الشغل",["المواعيد","متابعة الشغل"],["openAppointments","openJobs"],["homeAppt"]],
  ["staff","👷 العمال والقبض",["العمال"],["openStaff"],["homeStaff"]],
@@ -10305,6 +10336,51 @@ window.deleteCashMove=async function(id){await delCash.apply(this,arguments);if(
 const b=document.createElement("button");b.type="button";b.id="homeStaff";b.className="home-row";b.textContent="👷 العمال";b.onclick=()=>{if(window.cloudRoleOf&&cloudRoleOf()!=="owner"&&((appState.settings.perms||{})[window.cloudEmail]||[]).includes("staff"))return alert("🔒 القسم ده مقفول على حسابك");openStaff()};
 document.getElementById("homeDash").appendChild(b);renderAll();
 })();
+</script>
+<style>#quadGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}#quadGrid .home-tile{min-height:104px;text-align:center;font-weight:900;cursor:pointer}</style>
+<script>
+(function(){
+const $=i=>document.getElementById(i), f=n=>formatMoney(Math.round(n*100)/100);
+const blocked=k=>window.cloudRoleOf&&cloudRoleOf()!=="owner"&&((appState.settings.perms||{})[window.cloudEmail]||[]).includes(k);
+function data(kind,from,to){
+  const inR=d=>(!from||d>=from)&&(!to||d<=to);let rows=[],paid=0;
+  if(kind==="sale")appState.customers.forEach(c=>(c.transactions||[]).forEach(t=>{if(!inR(t.date))return;
+    if(t.type==="invoice")rows.push({d:t.date,name:c.name,amount:Number(t.amount||0),cid:c.id});else if(t.type==="payment")paid+=Number(t.amount||0)}));
+  else (appState.purchaseInvoices||[]).forEach(p=>{if(!inR(p.date))return;rows.push({d:p.date,name:p.supplier||"مورد غير محدد",amount:Number(p.totalAmount||0),pid:p.id});paid+=Number(p.paidAmount||0)});
+  rows.sort((a,b)=>String(b.d).localeCompare(String(a.d)));
+  const total=rows.reduce((s,r)=>s+r.amount,0);
+  return{rows,head:kind==="sale"?[`عدد الفواتير: ${rows.length}`,`إجمالي المبيعات: ${f(total)} ج.م`,`التحصيل في الفترة: ${f(paid)} ج.م`]
+    :[`عدد الفواتير: ${rows.length}`,`إجمالي المشتريات: ${f(total)} ج.م`,`المدفوع منها: ${f(paid)} ج.م`,`المتبقي: ${f(total-paid)} ج.م`]};
+}
+window.openReport=function(kind,from,to){
+  if(blocked("money")||blocked(kind==="sale"?"sales":"buy"))return alert("🔒 القسم ده مقفول على حسابك");
+  const month=todayStr().slice(0,8)+"01",title=kind==="sale"?"تقرير المبيعات":"تقرير المشتريات";
+  if(from===undefined){from=month;to=todayStr()}
+  const r=data(kind,from,to);
+  let m=$("repModal");if(!m){m=document.createElement("div");m.id="repModal";m.className="modal-backdrop";document.body.appendChild(m)}
+  m.innerHTML=`<div class="modal"><div class="modal-header"><h2>📊 ${title}</h2><button type="button" class="close-btn" onclick="closeModal('repModal')">✕</button></div>
+  <div><button type="button" class="btn btn-ledger" data-r="${todayStr()}">النهاردة</button> <button type="button" class="btn btn-ledger" data-r="${month}">الشهر ده</button> <button type="button" class="btn btn-ledger" data-r="">الكل</button></div>
+  <div class="grid-2"><div class="form-group"><label>من يوم</label><input type="date" id="repFrom" class="form-control" value="${from}"></div><div class="form-group"><label>لحد يوم</label><input type="date" id="repTo" class="form-control" value="${to}"></div></div>
+  <div class="ledger-box-card" style="font-weight:900;line-height:2">${r.head.join("<br>")}</div>
+  <button type="button" class="btn btn-tx" id="repArchive" style="width:100%;margin-top:8px">📂 سجل الفواتير (تعديل ومسح)</button>
+  <button type="button" class="btn btn-wa" id="repShare" style="width:100%;margin:8px 0">🖼️ صورة التقرير للمشاركة</button>
+  ${r.rows.map((x,i)=>`<div class="ledger-box-card" data-i="${i}" style="margin-bottom:5px;cursor:pointer">${x.d} • ${escapeHtml(x.name)}<br><b>${f(x.amount)} ج.م</b></div>`).join("")||"<p>مفيش فواتير في الفترة دي.</p>"}</div>`;
+  m.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>openReport(kind,b.dataset.r,b.dataset.r?todayStr():""));
+  m.querySelectorAll("input").forEach(i=>i.onchange=()=>openReport(kind,$("repFrom").value,$("repTo").value));
+  m.querySelectorAll("[data-i]").forEach(d=>d.onclick=()=>{const x=r.rows[d.dataset.i];closeModal("repModal");if(x.cid)openCustomerDetailModal(x.cid);else purImage(x.pid)});
+  $("repArchive").onclick=()=>{closeModal("repModal");kind==="sale"?openInvoicesArchiveModal():openInventoryModal("purchases")};
+  $("repShare").onclick=()=>{closeModal("repModal");picturePage(title,[`الفترة: ${from||"من الأول"} - ${to||todayStr()}`,...r.head],r.rows.map(x=>`${x.d} • ${x.name} • ${f(x.amount)} ج.م`),[r.head[1]],`taqrir_${todayStr()}.png`)};
+  openModal("repModal");
+};
+const grid=$("groupGrid");
+const q=document.createElement("div");q.id="quadGrid";
+[["🧾","فاتورة بيع",()=>openMarbleInvoiceModal()],["📥","فاتورة شراء",()=>openPurchaseInvoiceModal()],["📈","تقرير المبيعات",()=>openReport("sale")],["📉","تقرير المشتريات",()=>openReport("buy")]].forEach(([icon,label,go])=>{
+  const b=document.createElement("button");b.type="button";b.className="home-tile";b.innerHTML=`<div style="font-size:1.8rem">${icon}</div>${label}`;b.onclick=go;q.appendChild(b)});
+grid.parentNode.insertBefore(q,grid);
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
 </html>
