@@ -8683,7 +8683,7 @@ body:not(.home) #homeBack{display:block}
     ["📊", "تقرير اليوم", () => sendDailyPartnerReport()],
     ["🪜", "حسابات الدرج", () => openStairs()],
     ["🔔", "الجديد", () => document.getElementById("cloudNews").click()],
-    ["🤝", "الشركاء", () => { const b = document.getElementById("cloudPartners"); if (b.style.display === "none") alert("إضافة الشركاء لصاحب المحل بس"); else b.click(); }]
+    ["🤝", "الشركاء", () => { const b = document.getElementById("cloudPartners"); if (b.style.display !== "none") return b.click(); if (confirm(`إنت داخل بإيميل: ${window.cloudEmail || "مش معروف"}\nإضافة الشركاء لصاحب المحل بس.\n\nتخرج وتدخل بإيميل تاني؟`)) firebase.auth().signOut().then(() => location.reload()); }]
   ];
   dash.innerHTML = `<div class="home-row" style="background:#fff;color:#111;"><span>فلوسنا بره</span><span id="homeDue" style="color:#b91c1c;"></span></div>
     <button type="button" id="homeRemind" class="home-row" style="border:1.5px solid #f59e0b;background:#fffbeb;color:#92400e;"><span>🔔 تذكير العملاء (مواعيد النهارده)</span><span id="homeRemindCount"></span></button>
