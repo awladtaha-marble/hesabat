@@ -1304,18 +1304,12 @@
       <button class="icon-btn" onclick="goHomeDashboard()" title="العودة للرئيسية وإغلاق أي نافذة مفتوحة">🏠 الرئيسية</button>
       <button type="button" class="icon-btn" onclick="sendDailyPartnerReport()">📊 تقرير اليوم</button>
 <button type="button" class="icon-btn" id="moreNavBtn" onclick="this.parentElement.classList.toggle('open')">☰ المزيد</button>
-      <button class="icon-btn" style="background:rgba(16,185,129,0.35)!important;" onclick="openInvoicesArchiveModal()" title="عرض وتعديل جميع فواتير البيع السابقة">🧾 سجل فواتير البيع</button>
-      <button class="icon-btn" style="background:rgba(56,189,248,0.35)!important;" onclick="openInventoryModal('purchases')" title="عرض سجل فواتير الشراء أو تسجيل فاتورة شراء جديدة">📥 سجل فواتير الشراء</button>
-      <button class="icon-btn" style="background:rgba(14,165,233,0.35)!important;" onclick="openInventoryModal('stock')" title="عرض رصيد المخزون ومتوسط التكلفة والأرباح">📦 المخزن</button>
       <button class="icon-btn" style="background:rgba(239,68,68,0.38)!important;" onclick="openTrashModal()" title="سلة المحذوفات واسترجاع الفواتير المحذوفة">🗑️ المحذوفات (<span id="trashBadgeCount">0</span>)</button>
       <button class="icon-btn" onclick="openCollectionReportModal()" title="ملخص التحصيل والفواتير حسب الفترة">📊 ملخص التحصيل</button>
       <button class="icon-btn" onclick="openBulkReminderModal()" title="تذكير جميع العملاء اللي عليهم فلوس">🔔 تذكير الكل</button>
       <button class="icon-btn" onclick="openBackupModal()" title="النسخ الاحتياطي والاستعادة">💾 نسخ</button>
       <button class="icon-btn" id="btnFullscreen" onclick="toggleFullScreen()" title="عرض ملء الشاشة">⛶ تكبير</button>
       <button class="icon-btn" onclick="openSettingsModal()" title="الإعدادات وطرق الدفع">⚙️ الإعدادات</button>
-        <button class="icon-btn" onclick="openNetModal()">💵 الباقي كام؟</button>
-        <button class="icon-btn" onclick="openVoucherModal()">🧾 إذن قبض / صرف</button>
-        <button class="icon-btn" onclick="openSafeModal()">🔐 الخزنة</button>
     </div>
   </header>
 
@@ -1417,9 +1411,7 @@
   </div>
 
   <!-- Bottom Action Bar -->
-  <div class="fab-bar" style="grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; left: 8px; right: 8px;">
-    <button class="fab" onclick="openMarbleInvoiceModal()">➕ فاتورة بيع</button>
-    <button class="fab" style="background:#0369a1;box-shadow:0 6px 20px rgba(3,105,161,0.32);" onclick="openPurchaseInvoiceModal()">➕ فاتورة شراء</button>
+  <div class="fab-bar" style="grid-template-columns: 1fr; gap: 6px; left: 8px; right: 8px;">
     <button class="fab-secondary" onclick="openCustomerModal()">➕ زبون / مورد / مصروف</button>
   </div>
 
@@ -3525,6 +3517,8 @@
     }
 
     function openInvoicesArchiveModal() {
+      window.invDay = "";
+      if (window.paintDayBar) paintDayBar();
       const searchEl = document.getElementById("invArchiveSearch");
       if (searchEl) searchEl.value = "";
       renderInvoicesArchive();
@@ -3546,6 +3540,7 @@
       (appState.customers || []).forEach((c) => {
         (c.transactions || []).forEach((t) => {
           if (t.type !== "invoice" || t.voucher) return;
+          if (window.invDay && t.date !== window.invDay) return;
           const itemsNames = (t.items || []).map((it) => it.name).join(" ");
           const hay = `${c.name} ${c.phone || ""} ${t.date || ""} ${t.note || ""} ${itemsNames}`.toLowerCase();
           if (q && !hay.includes(q)) return;
@@ -8796,9 +8791,16 @@ function openStairs() {
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>#homeNew,#homeBack,#cloudNews,#cloudPartners{display:none!important}</style>
 <div id="cloudGate" style="position:fixed;inset:0;z-index:200000;background:#0f766e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;">
   <h2 style="margin:0;">🪨 حسابات أولاد طه</h2>
   <div id="cloudGateMsg" style="font-weight:800;">جاري التحميل... (محتاج إنترنت)</div>
+  <form id="userForm" style="display:none;flex-direction:column;gap:10px;width:min(320px,100%);">
+    <input id="userName" placeholder="اسم المستخدم" autocomplete="username" dir="ltr" style="padding:13px;border-radius:12px;border:0;font:800 1rem inherit;text-align:center;">
+    <input id="userPass" type="password" placeholder="كلمة السر" autocomplete="current-password" dir="ltr" style="padding:13px;border-radius:12px;border:0;font:800 1rem inherit;text-align:center;">
+    <button type="submit" style="background:#facc15;color:#111;border:0;border-radius:12px;padding:13px;font:900 1rem inherit;">دخول</button>
+    <div id="userErr" style="font-weight:900;color:#fde68a;"></div>
+  </form>
   <button type="button" id="cloudLogin" style="display:none;background:#fff;color:#0f766e;border:0;border-radius:12px;padding:14px 22px;font:900 1rem inherit;">الدخول بحساب جوجل</button>
 </div>
 <div id="cloudBar" style="display:none;position:fixed;right:12px;bottom:calc(92px + env(safe-area-inset-bottom, 0px));z-index:50;gap:6px;">
@@ -8814,7 +8816,25 @@ function openStairs() {
     if (provider.setCustomParameters) provider.setCustomParameters({ prompt: "select_account" });
     auth.signInWithPopup(provider).catch((e) => gateMsg("الدخول منجحش: " + e.code, true));
   };
+  const DOMAIN = "@taha.local", MAX_DEFAULT = 7;
+  const toMail = (u) => { u = u.trim().toLowerCase(); return /^[a-z0-9._-]{3,20}$/.test(u) ? u + DOMAIN : null; };
+  const showName = (m) => m.endsWith(DOMAIN) ? m.slice(0, -DOMAIN.length) : m;
+  const authError = (e) => ({
+    "auth/operation-not-allowed": "الدخول بكلمة سر لسه مش مفعّل في Firebase",
+    "auth/network-request-failed": "مفيش إنترنت",
+    "auth/too-many-requests": "محاولات كتير، استنى شوية"
+  }[e.code] || "اسم المستخدم أو كلمة السر غلط");
   const gateMsg = (t, btn) => {
+    document.getElementById("userForm").style.display = btn ? "flex" : "none";
+    document.getElementById("userForm").onsubmit = (ev) => {
+      ev.preventDefault();
+      const mail = toMail(document.getElementById("userName").value), err = document.getElementById("userErr");
+      if (!mail) return (err.textContent = "اسم المستخدم: حروف إنجليزي أو أرقام (3 على الأقل)");
+      err.textContent = "";
+      auth.signInWithEmailAndPassword(mail, document.getElementById("userPass").value)
+        .then(() => (document.getElementById("userPass").value = ""))
+        .catch((e) => (err.textContent = authError(e)));
+    };
     document.getElementById("cloudGate").style.display = "flex";
     document.getElementById("cloudGateMsg").textContent = t;
     const button = document.getElementById("cloudLogin");
@@ -9156,8 +9176,25 @@ function openStairs() {
     });
   }
 
+  // ينشئ الحساب من تطبيق تاني عشان صاحب المحل يفضل داخل بحسابه
+  async function makeUser(mail, pass) {
+    const app = firebase.apps.find((x) => x.name === "adder") || firebase.initializeApp(firebase.app().options, "adder");
+    const a = app.auth();
+    await a.setPersistence(firebase.auth.Auth.Persistence.NONE);
+    try {
+      await a.createUserWithEmailAndPassword(mail, pass);
+    } catch (e) {
+      if (e.code !== "auth/email-already-in-use") throw e;
+      await a.signInWithEmailAndPassword(mail, pass); // اسم اتعمل قبل كده: لازم كلمة سره القديمة
+    }
+    await a.signOut();
+  }
+
   document.getElementById("cloudPartners").onclick = async () => {
-    const data = (await accessRef.get()).data() || { editors: [], viewers: [] };
+    const data = (await accessRef.get()).data() || {};
+    data.editors = data.editors || [];
+    data.viewers = data.viewers || [];
+    const max = data.max || MAX_DEFAULT;
     let box = document.getElementById("accessModal");
     if (!box) {
       box = document.createElement("div");
@@ -9165,24 +9202,44 @@ function openStairs() {
       box.className = "modal-backdrop";
       document.body.appendChild(box);
     }
-    const save = async (mail, newRole) => {
+    const reopen = () => document.getElementById("cloudPartners").onclick();
+    const all = data.editors.map((m) => [m, "يعدّل"]).concat(data.viewers.map((m) => [m, "يتفرج"]));
+    box.innerHTML = `<div class="modal"><div class="modal-header"><h2>👥 المستخدمين (${all.length} من ${max})</h2><button class="close-btn" onclick="closeModal('accessModal')">✕</button></div>
+      ${all.map(([m, r], i) => `<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;"><bdi>${escapeHtml(showName(m))}</bdi><span>${r} <button type="button" data-i="${i}">حذف</button></span></div>`).join("")}
+      <div class="form-group"><label>اسم المستخدم (إنجليزي)</label><input id="accName" class="form-control" dir="ltr" autocomplete="off" /></div>
+      <div class="form-group"><label>كلمة السر (6 على الأقل)</label><input type="password" id="accPass" class="form-control" dir="ltr" autocomplete="new-password" /></div>
+      <div class="form-group"><select id="accRole" class="form-control"><option value="viewers">يتفرج بس</option><option value="editors">يعدّل</option></select></div>
+      <button type="button" id="accAdd" class="btn btn-tx" style="width:100%;">➕ إضافة مستخدم</button>
+      <div class="form-group" style="margin-top:14px;"><label>أقصى عدد مستخدمين (غير صاحب المحل)</label><input type="number" id="accMax" class="form-control" min="1" value="${max}" /></div></div>`;
+    box.querySelectorAll("[data-i]").forEach((b) => (b.onclick = async () => {
+      const mail = all[b.dataset.i][0];
+      if (!confirm(`تحذف ${showName(mail)}؟`)) return;
       data.editors = data.editors.filter((x) => x !== mail);
       data.viewers = data.viewers.filter((x) => x !== mail);
-      if (newRole) data[newRole].push(mail);
       await accessRef.set(data);
-      document.getElementById("cloudPartners").onclick();
+      reopen();
+    }));
+    box.querySelector("#accMax").onchange = async (e) => {
+      data.max = Math.max(1, Math.floor(Number(e.target.value)) || MAX_DEFAULT);
+      await accessRef.set(data);
+      reopen();
     };
-    const all = data.editors.map((m) => [m, "يعدّل"]).concat(data.viewers.map((m) => [m, "يتفرج"]));
-    box.innerHTML = `<div class="modal"><div class="modal-header"><h2>👥 الشركاء</h2><button class="close-btn" onclick="closeModal('accessModal')">✕</button></div>
-      ${all.map(([m, r], i) => `<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;"><bdi>${escapeHtml(m)}</bdi><span>${r} <button type="button" data-i="${i}">حذف</button></span></div>`).join("")}
-      <div class="form-group"><label>إيميل الشريك (Gmail)</label><input type="email" id="accMail" class="form-control" /></div>
-      <div class="form-group"><select id="accRole" class="form-control"><option value="viewers">يتفرج بس</option><option value="editors">يعدّل</option></select></div>
-      <button type="button" id="accAdd" class="btn btn-tx" style="width:100%;">➕ إضافة</button></div>`;
-    box.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => save(all[b.dataset.i][0], null)));
-    box.querySelector("#accAdd").onclick = () => {
-      const mail = box.querySelector("#accMail").value.trim().toLowerCase();
-      if (!mail.includes("@")) return alert("اكتب الإيميل صح");
-      save(mail, box.querySelector("#accRole").value);
+    box.querySelector("#accAdd").onclick = async (ev) => {
+      const mail = toMail(box.querySelector("#accName").value), pass = box.querySelector("#accPass").value;
+      if (!mail) return alert("اسم المستخدم: حروف إنجليزي أو أرقام (3 على الأقل)");
+      if (all.some(([m]) => m === mail)) return alert("الاسم ده متضاف قبل كده");
+      if (all.length >= max) return alert(`وصلت لأقصى عدد (${max})`);
+      if (pass.length < 6) return alert("كلمة السر 6 حروف أو أرقام على الأقل");
+      ev.target.disabled = true;
+      try {
+        await makeUser(mail, pass);
+        data[box.querySelector("#accRole").value].push(mail);
+        await accessRef.set(data);
+        reopen();
+      } catch (e) {
+        ev.target.disabled = false;
+        alert(e.code === "auth/email-already-in-use" || e.code === "auth/wrong-password" || e.code === "auth/invalid-credential" ? "الاسم ده مستخدم قبل كده بكلمة سر تانية" : authError(e));
+      }
     };
     openModal("accessModal");
   };
@@ -9212,9 +9269,10 @@ function openStairs() {
       }
       await start();
     } catch (e) {
-      gateMsg("مقدرتش أفتح البيانات. اتأكد من النت، وإن إيميلك " + email + " مضاف. (" + (e.code || e.message) + ")", true);
+      gateMsg("مقدرتش أفتح البيانات. اتأكد من النت، وإن حسابك " + showName(email) + " مضاف. (" + (e.code || e.message) + ")", true);
       document.getElementById("cloudLogin").onclick = () => auth.signOut();
-      document.getElementById("cloudLogin").textContent = "خروج وتجربة إيميل تاني";
+      document.getElementById("cloudLogin").textContent = "خروج وتجربة حساب تاني";
+      document.getElementById("userForm").style.display = "none";
     }
   });
 })();
@@ -9814,6 +9872,7 @@ function listImportInvoices(found, chosen) {
       head.innerHTML = `<span class="inv-name">${escapeHtml(name || parts.join(" "))}</span>${name ? `<span class="inv-meta"><span>${escapeHtml(no)} • <bdi>${escapeHtml(date)}</bdi></span><b>${escapeHtml(amount.replace(" ج.م", ""))} ج.م</b></span>` : ""}`;
       card.replaceWith(d);
       d.append(head, card);
+      if (window.invDay) d.open = true;
       const ids = card.innerHTML.match(/\(\s*(?:'|&#39;)([^'&)]+)(?:'|&#39;)\s*,\s*(?:'|&#39;)([^'&)]+)/);
       if (ids) {
         const b = document.createElement("button");
@@ -10430,7 +10489,6 @@ window.pickStatement=function(){
   m.querySelectorAll("[data-i]").forEach(d=>d.onclick=()=>openStatement(list[d.dataset.i].id));
   $("tdFind").oninput=e=>{const v=e.target.value.trim(),q=normalizeArabicName(v);m.querySelectorAll("[data-i]").forEach(d=>{const c=list[d.dataset.i];d.style.display=normalizeArabicName(c.name).includes(q)||(v&&String(c.phone||"").includes(v))?"":"none"})};
 };
-const one=document.createElement("button");one.type="button";one.className="home-tile";one.style.gridColumn="1 / -1";one.innerHTML='<div style="font-size:1.8rem">🔎</div>كشف حساب عميل';one.onclick=()=>pickStatement();q.appendChild(one);
 window.openTotals=function(){
   if(blocked("cust"))return alert("🔒 القسم ده مقفول على حسابك");
   const rows=appState.customers.map(c=>({c,...calcCustomerTotals(c)})).filter(r=>r.total||r.paid||r.discount).sort((a,b)=>b.net-a.net);
@@ -10510,14 +10568,11 @@ async function allPrices(){
 function attendance(){ if(no("staff"))return lock();
   period("👷 حضور العمال في فترة",inR=>(appState.workers||[]).map(w=>{const d=(appState.attendance||[]).filter(a=>a.wid===w.id&&inR(a.date));
     return card(`<b>${escapeHtml(w.name)}</b> • حضر ${d.filter(a=>!a.off).length} يوم • غاب ${d.filter(a=>a.off).length}`)}).join("")||"<p>مفيش عمال متسجلين.</p>")}
-const voucher=t=>()=>{openVoucherModal();setVoucherType(t)}, tap=id=>()=>$(id)?$(id).click():alert("مش متاح");
 const MENU=[
- ["🧾 الفواتير",[["فاتورة مشتريات",()=>openPurchaseInvoiceModal()],["فاتورة مبيعات",()=>openMarbleInvoiceModal()],["سجل المبيعات",()=>openInvoicesArchiveModal()],["سجل المشتريات",()=>openInventoryModal("purchases")],["فواتير عميل محدد",()=>pickStatement()],["زيادة وعجز الجرد",()=>openInventoryModal()]]],
- ["💵 أذون القبض والصرف",[["إذن قبض",voucher("in")],["إذن صرف",voucher("out")],["استحقاق وحافز الموظفين",()=>openStaff()],["حركة فلوس بين الخزن",()=>openSafeModal()]]],
- ["💼 تقارير المدير",[["الموقف المالي",()=>openNetModal()],["موقف يومي",()=>openToday()],["موقف من يوم ليوم / شهري",position],["أرباح فواتير البيع",profit]]],
- ["📒 تقارير الحسابات",[["جدول الحسابات",()=>openTotals()],["حركة حساب تفصيلي",()=>pickStatement()],["معرفة سعر البيع",prices],["تسجيل حضور العمال",()=>openStaff()],["حضور العمال في فترة",attendance]]],
- ["📦 تقارير الأصناف",[["جدول الأصناف",()=>openInventoryModal()],["صنف تفصيلي",itemMoves],["المستوردات",tap("homeImports")]]],
- ["⚙️ الإعدادات",[["تغيير أسعار كل الأصناف",allPrices],["نسخة احتياطية واسترجاع",()=>openBackupModal()],["ملاحظات",tap("homeBoard")],["الصلاحيات",()=>openPerms()]]]
+ ["🧾 سجل الفواتير",[["سجل المبيعات",()=>openInvoicesArchiveModal()],["سجل المشتريات",()=>openInventoryModal("purchases")]]],
+ ["💼 تقارير المدير",[["الموقف المالي",()=>openNetModal()],["موقف من يوم ليوم / شهري",position],["أرباح فواتير البيع",profit]]],
+ ["📦 الأصناف",[["صنف تفصيلي",itemMoves],["معرفة سعر البيع",prices],["تغيير أسعار كل الأصناف",allPrices]]],
+ ["👷 العمال",[["حضور العمال في فترة",attendance]]]
 ];
 window.openMenus=function(){const m=box("🗂️ القوائم",MENU.map(([h,items],a)=>`<details class="ledger-box-card" style="margin-bottom:6px"><summary style="font-weight:900;padding:8px 0">${h}</summary>${items.map(([l],b)=>`<button type="button" class="btn btn-ledger" style="width:100%;margin-top:6px;padding:11px" data-m="${a}_${b}">${l}</button>`).join("")}</details>`).join(""));
   m.querySelectorAll("[data-m]").forEach(x=>x.onclick=()=>{const[a,b]=x.dataset.m.split("_");closeModal("mnModal");MENU[a][1][b][1]()})};
@@ -10720,6 +10775,35 @@ new MutationObserver(()=>{const v=$("workerView");if(!v||$("wkReq"))return;const
 setInterval(()=>{if(!window.cloudRoleOf||cloudRoleOf()!=="owner"||!window.staffCfg||!crew().length)return;
   const[h,mi]=staffCfg().start.split(":").map(Number),n=new Date();if(n.getHours()*60+n.getMinutes()<h*60+mi+60||localStorage.getItem("absSeen")===todayStr())return;
   localStorage.setItem("absSeen",todayStr());const x=missing();if(x.length)showToast(`⏰ لسه ما حضرش: ${x.map(w=>w.name).join("، ")}`)},30000);
+})();
+</script>
+<script>
+(function () {
+  const bar = document.createElement("div");
+  bar.style.cssText = "display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;";
+  bar.innerHTML = `<button type="button" class="btn btn-ledger" data-step="-1">◀ اليوم اللي قبله</button>
+    <input type="date" id="dayPick" class="form-control" style="flex:1;min-width:140px;">
+    <button type="button" class="btn btn-ledger" data-step="1">اللي بعده ▶</button>
+    <button type="button" class="btn btn-tx" data-day="today">النهاردة</button>
+    <button type="button" class="btn btn-ledger" data-day="all">كل الأيام</button>`;
+  document.getElementById("invArchiveCountStrip").before(bar);
+  const title = document.querySelector("#invoicesArchiveModal h2");
+  window.paintDayBar = () => {
+    bar.querySelector("#dayPick").value = window.invDay || "";
+    title.textContent = !window.invDay ? "🧾 فواتير البيع" : window.invDay === todayStr() ? "🗓️ فواتير النهاردة" : "🗓️ فواتير يوم " + window.invDay;
+  };
+  const show = (day) => { window.invDay = day; paintDayBar(); renderInvoicesArchive(); };
+  bar.querySelector("#dayPick").onchange = (e) => show(e.target.value);
+  bar.querySelectorAll("[data-day]").forEach((b) => (b.onclick = () => show(b.dataset.day === "today" ? todayStr() : "")));
+  bar.querySelectorAll("[data-step]").forEach((b) => (b.onclick = () => {
+    const d = new Date((window.invDay || todayStr()) + "T12:00:00Z");
+    d.setUTCDate(d.getUTCDate() + Number(b.dataset.step));
+    show(d.toISOString().slice(0, 10));
+  }));
+  window.openToday = () => {
+    openInvoicesArchiveModal();
+    if (document.getElementById("invoicesArchiveModal").classList.contains("open")) show(todayStr());
+  };
 })();
 </script>
 </body>
