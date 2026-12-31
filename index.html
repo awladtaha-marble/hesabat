@@ -12033,5 +12033,52 @@ body.home #botBar{display:grid}
   };
 })();
 </script>
+<script>
+// الموبايل: كل مستخدم يشوف خزنته بس — الكمبيوتر: كله
+(function () {
+  const phone = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
+  const owners = () => appState.settings.walletOwners || {};
+  const clean = (e) => String(e || "").trim().toLowerCase();
+  const mine = (w) => !phone || (!!window.cloudEmail && clean(owners()[w]) === clean(window.cloudEmail));
+  const entries = window.cashEntries;
+  window.cashEntries = () => entries().filter((e) => mine(e.w));
+  const trim = (ids) => ids.forEach((id) => {
+    const el = document.getElementById(id);
+    if (phone && el) [...el.options].forEach((o) => { if (o.value && !mine(o.value)) o.remove(); });
+  });
+  const render = window.renderSafe;
+  window.renderSafe = function () {
+    render.apply(this, arguments);
+    if (!phone) return;
+    const cards = document.querySelectorAll("#safeCards .safe-grid > div");
+    Object.keys(WALLETS).forEach((w, i) => { if (!mine(w) && cards[i]) cards[i].style.display = "none"; });
+    if (!Object.keys(WALLETS).some(mine)) document.getElementById("safeCards").innerHTML = "<p>لسه مفيش خزنة مربوطة بالإيميل ده. اربطها من الكمبيوتر.</p>";
+  };
+  const link = document.createElement("details");
+  link.className = "ledger-box-card";
+  link.style.marginBottom = "10px";
+  document.getElementById("safeCards").after(link);
+  const safe = window.openSafeModal;
+  window.openSafeModal = function () {
+    const out = safe.apply(this, arguments);
+    trim(["sFrom"]);
+    const owner = !window.cloudRoleOf || cloudRoleOf() === "owner";
+    link.style.display = !phone && owner ? "" : "none";
+    link.innerHTML = '<summary style="font-weight:900">🔗 ربط كل خزنة بصاحبها</summary>' + Object.entries(WALLETS).map(([k, v]) => `<div class="form-group"><label>${v}</label><input type="email" dir="ltr" class="form-control" data-w="${k}" value="${escapeHtml(owners()[k] || "")}" placeholder="إيميل صاحبها"></div>`).join("");
+    link.querySelectorAll("[data-w]").forEach((i) => (i.onchange = async () => {
+      appState.settings.walletOwners = { ...owners(), [i.dataset.w]: clean(i.value) };
+      await persistState(true);
+      showToast("✅ اتربطت");
+    }));
+    return out;
+  };
+  const st = window.openCashStatement;
+  window.openCashStatement = function () {
+    const out = st.apply(this, arguments);
+    trim(["csW"]);
+    return out;
+  };
+})();
+</script>
 </body>
 </html>
