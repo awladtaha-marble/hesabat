@@ -12080,5 +12080,39 @@ body.home #botBar{display:grid}
   };
 })();
 </script>
+<div id="allStModal" class="modal-backdrop"><div class="modal"><div class="modal-header"><h2>📒 كشوفات الحساب</h2><button type="button" class="close-btn" onclick="closeModal('allStModal')">✕</button></div><div id="allStBody"></div></div></div>
+<script>
+// كل كشوفات الحساب في مكان واحد
+(function () {
+  const body = document.getElementById("allStBody");
+  const row = (label, go) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn btn-ledger"; b.textContent = label;
+    b.style.cssText = "width:100%;margin-bottom:8px;min-height:48px";
+    b.onclick = go; body.appendChild(b);
+  };
+  const run = (go) => () => { closeModal("allStModal"); go(); };
+  function suppliers() {
+    body.innerHTML = "";
+    const names = [...new Set((appState.purchaseInvoices || []).map((p) => String(p.supplier || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+    names.forEach((n) => row("🏭 " + n, run(() => openSupplierStatement(n))));
+    if (!names.length) body.textContent = "لسه مفيش موردين.";
+    row("↩ رجوع", home);
+  }
+  function home() {
+    body.innerHTML = "";
+    row("👥 كشف حساب العملاء", run(() => pickStatement()));
+    row("🏭 كشف حساب الموردين", suppliers);
+    row("💼 كشف حساب العهد", run(() => openCustody()));
+    row("🔐 كشف حساب الخزنة", run(() => openCashStatement()));
+  }
+  const bar = document.getElementById("botBar");
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = "📒 الكشوفات";
+  b.onclick = () => { home(); openModal("allStModal"); };
+  bar.appendChild(b);
+  bar.style.gridTemplateColumns = "1fr 1fr 1fr";
+})();
+</script>
 </body>
 </html>
