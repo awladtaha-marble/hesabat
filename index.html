@@ -10908,6 +10908,7 @@ setInterval(()=>{if(!window.cloudRoleOf||cloudRoleOf()!=="owner"||!window.staffC
       const b = button("🖨️ طباعة", () => {
         const title = h.querySelector("h2") ? h.querySelector("h2").textContent : "";
         if (wrap.id === "receiptModal" && activeReceiptImgUrl) { const img = new Image(); img.src = activeReceiptImgUrl; return printNode(title, img); }
+        if (h.closest(".modal").querySelector("#qsTitle") && quickSendInvoiceTx && !quickSendPaymentInfo) return printInvoice(quickSendCustId, quickSendInvoiceTx.id);
         printNode(title, h.closest(".modal"));
       });
       b.style.cssText = "padding:7px 10px;font-size:.8rem;margin-inline-start:auto;margin-inline-end:6px";
@@ -11519,7 +11520,7 @@ setInterval(()=>{if(!window.cloudRoleOf||cloudRoleOf()!=="owner"||!window.staffC
     const node = document.createElement("div");
     const row = (pairs) => `<tr>${pairs.map(([k, v]) => `<th>${k}</th><td class="n">${v}</td>`).join("")}</tr>`;
     node.innerHTML = `<table class="st-table">${row([["اسم العميل", escapeHtml(cust.name)], ["رقم الفاتورة", tx.no || ""]])}${row([["الموبايل", escapeHtml(cust.phone || "")], ["التاريخ", tx.date || ""]])}</table>
-      <table class="st-table" style="font-size:8.5pt"><thead><tr>${["م", "كود", "اسم الصنف", "العدد", "الطول", "العرض", "القائم", "المساحة / الكمية", "السعر", "الإجمالى", "نوع القياس", "ملاحظات"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+      <table class="st-table inv-items" style="font-size:8.5pt"><thead><tr>${["م", "كود", "اسم الصنف", "العدد", "الطول", "العرض", "القائم", "المساحة / الكمية", "السعر", "الإجمالى", "نوع القياس", "ملاحظات"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${items.map((it, k) => `<tr>${cells(it, k, code).map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>
       <table class="st-table" style="width:65%">${summary(items)}</table>
       <table class="st-table">${row([["اجمالى الفاتورة", formatMoney(netV + discount)], ["مبلغ الخصم", formatMoney(discount)]])}${row([["الصافى", formatMoney(netV)], ["المدفوع", formatMoney(paidV) + (methodV ? " (" + escapeHtml(methodV) + ")" : "")]])}${row([["الباقى من الفاتورة", formatMoney(round(netV - paidV))], ["نسبة الخصم", discount ? round((discount / (netV + discount)) * 100) + "%" : "0%"]])}${row([["الحساب قبل", balanceText(prev)], ["الحساب بعد", balanceText(prev + netV - paidV)]])}</table>
@@ -12114,5 +12115,50 @@ body.home #botBar{display:grid}
   bar.style.gridTemplateColumns = "1fr 1fr 1fr";
 })();
 </script>
+<style>
+@media (min-width:900px){
+  #marbleInvoiceModal.open{align-items:center!important}
+  #marbleInvoiceModal .modal{width:96vw!important;max-width:1400px!important;height:94vh!important;max-height:94vh!important;overflow-y:auto}
+}
+#marbleInvoiceModal.full .modal{width:100vw!important;max-width:100vw!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important;overflow-y:auto;zoom:1.15}
+@media (min-width:900px){#marbleInvoiceModal.full .modal{width:86.9vw!important;max-width:86.9vw!important;height:86.9vh!important;max-height:86.9vh!important}}
+#invTools{display:flex;gap:8px;position:sticky;top:0;z-index:5;padding:6px 0;background:inherit}
+#invTools button{flex:1;min-height:44px;border:0;border-radius:10px;font:900 .95rem inherit;font-family:inherit;background:#e2e8f0;color:#0f172a;cursor:pointer}
+#invBack{display:none;position:fixed;inset-inline-start:12px;bottom:90px;z-index:90;border:0;border-radius:999px;padding:14px 18px;background:#b45309;color:#fff;font:900 1rem inherit;font-family:inherit}
+</style>
+<script>
+// فاتورة المبيعات: إخفاء / تكبير / إلغاء
+(function () {
+  const inv = document.getElementById("marbleInvoiceModal");
+  const tools = document.createElement("div");
+  tools.id = "invTools";
+  tools.innerHTML = '<button type="button">➖ إخفاء</button><button type="button">⛶ تكبير</button><button type="button" style="background:#fee2e2;color:#dc2626">✖ إلغاء</button>';
+  inv.querySelector(".modal").prepend(tools);
+  const back = document.createElement("button");
+  back.type = "button"; back.id = "invBack"; back.textContent = "🧾 رجّع الفاتورة المخفية";
+  document.body.appendChild(back);
+  const [hide, big, cancel] = tools.children;
+  const restore = () => { inv.classList.add("open"); back.style.display = "none"; };
+  hide.onclick = () => { inv.classList.remove("open"); back.style.display = "block"; };
+  back.onclick = restore;
+  big.onclick = () => { big.textContent = inv.classList.toggle("full") ? "🗗 تصغير" : "⛶ تكبير"; };
+  cancel.onclick = () => { if (confirm("تلغي الفاتورة؟ اللي كتبته ومتحفظش هيروح")) { closeModal("marbleInvoiceModal"); back.style.display = "none"; } };
+  // لو فيه فاتورة مخفية، منمسحهاش بفتح واحدة تانية
+  ["openMarbleInvoiceModal", "openEditInvoice"].forEach((n) => {
+    const open = window[n];
+    window[n] = function () {
+      if (back.style.display === "block") { alert("فيه فاتورة مخفية. احفظها أو الغيها الأول"); return restore(); }
+      return open.apply(this, arguments);
+    };
+  });
+})();
+</script>
+<style>
+@media print and (max-width:110mm){
+  .inv-items{font-size:7pt!important;width:100%}
+  .inv-items th,.inv-items td{padding:1px!important}
+  .inv-items tr>:nth-child(1),.inv-items tr>:nth-child(2),.inv-items tr>:nth-child(7){display:none}
+}
+</style>
 </body>
 </html>
