@@ -8705,8 +8705,8 @@ body:not(.home) #homeBack{display:block}
   ];
   dash.innerHTML = `<div class="home-row" style="background:#fff;color:#111;"><span>فلوسنا بره</span><span id="homeDue" style="color:#b91c1c;"></span></div>
     <button type="button" id="homeRemind" class="home-row" style="border:1.5px solid #f59e0b;background:#fffbeb;color:#92400e;"><span>🔔 تذكير العملاء (مواعيد النهارده)</span><span id="homeRemindCount"></span></button>
-    <div class="home-grid">${tiles.map((t, i) => `<button type="button" class="home-tile" data-i="${i}"><b>${t[0]}</b>${t[1]}</button>`).join("")}</div>
-    <button type="button" class="big-save-btn" id="homeNew" style="width:100%;margin-bottom:8px;">➕ فاتورة جديدة</button>`;
+    <button type="button" id="homeNew"></button><button type="button" id="homeNewPur"></button>
+    <div class="home-grid">${tiles.map((t, i) => `<button type="button" class="home-tile" data-i="${i}"><b>${t[0]}</b>${t[1]}</button>`).join("")}</div>`;
   const box = document.querySelector(".container");
   const back = document.createElement("button");
   back.type = "button";
@@ -8716,6 +8716,7 @@ body:not(.home) #homeBack{display:block}
   box.prepend(dash, back);
   dash.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => tiles[b.dataset.i][2]()));
   dash.querySelector("#homeNew").onclick = () => openMarbleInvoiceModal();
+  dash.querySelector("#homeNewPur").onclick = () => openPurchaseInvoiceModal();
   window.showCustomersView = () => { document.body.classList.remove("home"); setFilter("all"); window.scrollTo(0, 0); };
   dash.querySelector("#homeRemind").onclick = () => { document.body.classList.remove("home"); showDueCustomers(); };
   back.onclick = () => { document.body.classList.add("home"); window.scrollTo(0, 0); };
@@ -8832,7 +8833,7 @@ function openStairs() {
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<style>#homeNew,#homeBack,#cloudNews,#cloudPartners{display:none!important}</style>
+<style>#homeNew,#homeNewPur,#homeBack,#cloudNews,#cloudPartners{display:none!important}</style>
 <div id="cloudGate" style="position:fixed;inset:0;z-index:200000;background:#0f766e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;">
   <h2 style="margin:0;">🪨 حسابات أولاد طه</h2>
   <div id="cloudGateMsg" style="font-weight:800;">جاري التحميل... (محتاج إنترنت)</div>
@@ -10062,6 +10063,8 @@ async function invoiceToQuote(custId, txId) {
   const dash = document.getElementById("homeDash");
   const source = (name) => name.startsWith("#") ? document.querySelector(name) : [...dash.querySelectorAll(".home-grid .home-tile")].find((b) => b.textContent.includes(name));
   const groups = [
+    ["🧾", "فاتورة مبيعات", ["#homeNew"]],
+    ["📥", "فاتورة مشتريات", ["#homeNewPur"]],
     ["👥", "حسابات العملاء", ["العملاء", "#homeRemind", "#homePromise"]],
     ["🏭", "حسابات الموردين", ["الموردين"]],
     ["📝", "فاتورة مؤقتة", ["#homeQuote"]],
@@ -12815,5 +12818,6 @@ body.home{padding-bottom:0!important}
   more.addEventListener("click", () => (users.style.display = !window.cloudRoleOf || cloudRoleOf() === "owner" ? "" : "none"));
 })();
 </script>
+<style>#quadGrid,#groupGrid,#repGrid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important;margin:10px 0!important}#quadGrid>*,#groupGrid>*,#repGrid>*{width:100%!important;height:112px!important;min-height:0!important;min-width:0!important;margin:0!important;padding:6px!important;grid-column:auto!important;grid-row:auto!important;font-size:.85rem!important;overflow:hidden}@media (min-width:1000px) and (pointer:fine){#quadGrid,#groupGrid,#repGrid{grid-template-columns:repeat(5,minmax(0,1fr))!important}}</style>
 </body>
 </html>
