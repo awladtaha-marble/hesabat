@@ -8858,7 +8858,7 @@ function openStairs() {
     auth.signInWithPopup(provider).catch((e) => gateMsg("الدخول منجحش: " + e.code, true));
   };
   const DOMAIN = "@taha.local", MAX_DEFAULT = 7;
-  const toMail = (u) => { u = u.trim().toLowerCase(); return /^[a-z0-9._-]{3,20}$/.test(u) ? u + DOMAIN : null; };
+  const toMail = (u) => { u = u.trim().toLowerCase(); if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(u)) return u; return /^[a-z0-9._-]{3,20}$/.test(u) ? u + DOMAIN : null; };
   const showName = (m) => m.endsWith(DOMAIN) ? m.slice(0, -DOMAIN.length) : m;
   const authError = (e) => ({
     "auth/operation-not-allowed": "الدخول بكلمة سر لسه مش مفعّل في Firebase",
@@ -9273,9 +9273,9 @@ function openStairs() {
       ${all.map(([m, r], i) => `<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;"><bdi>${escapeHtml(showName(m))}</bdi><span>${r} <button type="button" data-n="${i}">✏️ ${escapeHtml((data.names || {})[m] || "الاسم")}</button> <button type="button" data-i="${i}">حذف</button></span></div>`).join("")}
       <div class="form-group"><label>اسمك إنت (بيظهر في رسايلك)</label><input id="accMe" class="form-control" value="${escapeHtml((data.names || {})[email] || "")}" /></div>
       <div class="form-group"><label>اسم الشخص (بيظهر في رسايله)</label><input id="accPerson" class="form-control" /></div>
-      <div class="form-group"><label>اسم المستخدم (إنجليزي)</label><input id="accName" class="form-control" dir="ltr" autocomplete="off" /></div>
-      <div class="form-group"><label>كلمة السر (6 على الأقل)</label><input type="password" id="accPass" class="form-control" dir="ltr" autocomplete="new-password" /></div>
-      <div class="form-group"><select id="accRole" class="form-control"><option value="viewers">يتفرج بس</option><option value="editors">يعدّل</option></select></div>
+      <div class="form-group"><label>إيميل الجيميل للشريك (أو اسم مستخدم إنجليزي)</label><input id="accName" class="form-control" dir="ltr" autocomplete="off" /></div>
+      <div class="form-group"><label>كلمة السر (سيبها فاضية مع الجيميل)</label><input type="password" id="accPass" class="form-control" dir="ltr" autocomplete="new-password" /></div>
+      <div class="form-group"><select id="accRole" class="form-control"><option value="editors">يعدّل</option><option value="viewers">يتفرج بس</option></select></div>
       <button type="button" id="accAdd" class="btn btn-tx" style="width:100%;">➕ إضافة مستخدم</button>
       <div class="form-group" style="margin-top:14px;"><label>أقصى عدد مستخدمين (غير صاحب المحل)</label><input type="number" id="accMax" class="form-control" min="1" value="${max}" /></div></div>`;
     box.querySelectorAll("[data-i]").forEach((b) => (b.onclick = async () => {
@@ -9309,10 +9309,11 @@ function openStairs() {
       if (!mail) return alert("اسم المستخدم: حروف إنجليزي أو أرقام (3 على الأقل)");
       if (all.some(([m]) => m === mail)) return alert("الاسم ده متضاف قبل كده");
       if (all.length >= max) return alert(`وصلت لأقصى عدد (${max})`);
-      if (pass.length < 6) return alert("كلمة السر 6 حروف أو أرقام على الأقل");
+      const google = !mail.endsWith(DOMAIN);
+      if (!google && pass.length < 6) return alert("كلمة السر 6 حروف أو أرقام على الأقل");
       ev.target.disabled = true;
       try {
-        await makeUser(mail, pass);
+        if (!google) await makeUser(mail, pass);
         data[box.querySelector("#accRole").value].push(mail);
         data.names = { ...(data.names || {}), [mail]: box.querySelector("#accPerson").value.trim() };
         await accessRef.set(data);
@@ -11573,10 +11574,12 @@ setInterval(()=>{if(!window.cloudRoleOf||cloudRoleOf()!=="owner"||!window.staffC
     const node = document.createElement("div");
     const row = (pairs) => `<tr>${pairs.map(([k, v]) => `<th>${k}</th><td class="n">${v}</td>`).join("")}</tr>`;
     node.innerHTML = `<table class="st-table">${row([["اسم العميل", escapeHtml(cust.name)], ["رقم الفاتورة", tx.no || ""]])}${row([["الموبايل", escapeHtml(cust.phone || "")], ["التاريخ", tx.date || ""]])}</table>
-      <table class="st-table inv-items" style="font-size:8.5pt"><thead><tr>${["م", "كود", "اسم الصنف", "العدد", "الطول", "العرض", "القائم", "المساحة / الكمية", "السعر", "الإجمالى", "نوع القياس", "ملاحظات"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+      <table class="st-table inv-items" style="font-size:10.5pt;font-weight:700"><thead><tr>${["م", "كود", "اسم الصنف", "العدد", "الطول", "العرض", "القائم", "المساحة / الكمية", "السعر", "الإجمالى", "نوع القياس", "ملاحظات"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${items.map((it, k) => `<tr>${cells(it, k, code).map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>
       <table class="st-table" style="width:65%">${summary(items)}</table>
-      <table class="st-table">${row([["اجمالى الفاتورة", formatMoney(netV + discount)], ["مبلغ الخصم", formatMoney(discount)]])}${row([["الصافى", formatMoney(netV)], ["المدفوع", formatMoney(paidV) + (methodV ? " (" + escapeHtml(methodV) + ")" : "")]])}${row([["الباقى من الفاتورة", formatMoney(round(netV - paidV))], ["نسبة الخصم", discount ? round((discount / (netV + discount)) * 100) + "%" : "0%"]])}${row([["الحساب قبل", balanceText(prev)], ["الحساب بعد", balanceText(prev + netV - paidV)]])}</table>
+      <table class="st-table money-blk">${row([["اجمالى الفاتورة", formatMoney(netV + discount)], ["مبلغ الخصم", formatMoney(discount)]])}${row([["الصافى", formatMoney(netV)], ["نسبة الخصم", discount ? round((discount / (netV + discount)) * 100) + "%" : "0%"]])}</table>
+      <table class="st-table money-blk paid-blk">${row([["المدفوع", formatMoney(paidV) + (methodV ? " (" + escapeHtml(methodV) + ")" : "")], ["الباقى من الفاتورة", formatMoney(round(netV - paidV))]])}</table>
+      <table class="st-table money-blk">${row([["الحساب السابق", balanceText(prev)], ["الحساب بعد", balanceText(prev + netV - paidV)]])}</table>
       <p><b>الصافى حروف: ${words(netV)}</b></p>${tx.by ? `<p>المستخدم: ${escapeHtml(tx.by)}</p>` : ""}${userNote ? `<p>ملاحظات: ${escapeHtml(userNote)}</p>` : ""}`;
     await printNode(cust.temp ? "فاتورة مؤقتة" : "فاتورة مبيعات", node);
   };
@@ -12312,7 +12315,7 @@ body.home{padding-bottom:90px}
   const phone = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
   const owners = () => appState.settings.walletOwners || {};
   const clean = (e) => String(e || "").trim().toLowerCase();
-  const mine = (w) => !phone || (!!window.cloudEmail && clean(owners()[w]) === clean(window.cloudEmail));
+  const mine = (w) => !phone || !owners()[w] || (window.cloudRoleOf && cloudRoleOf() === "owner") || (!!window.cloudEmail && clean(owners()[w]) === clean(window.cloudEmail));
   const entries = window.cashEntries;
   let showing = false;
   window.visibleCash = () => entries().filter((e) => mine(e.w));
@@ -12423,7 +12426,7 @@ body.home{padding-bottom:90px}
     const rows = (p.items || []).map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.name)}</td><td>${it.count || ""}</td><td>${it.length || ""}</td><td>${it.width || ""}</td><td>${it.areaM2 || ""}</td><td class="n">${formatMoney(it.costPrice || 0)}</td><td class="n">${formatMoney(it.subtotal || 0)}</td></tr>`).join("");
     return sheet("فاتورة مشتريات", pairs([["المورد", esc(p.supplier)], ["الموبايل", esc(phoneOf(p.supplier))], ["التاريخ", p.date], ["رقم الفاتورة", esc(p.refNo)]]) +
       `<table class="st-table"><thead><tr><th>م</th><th>الصنف</th><th>العدد</th><th>الطول</th><th>العرض</th><th>م²</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>` +
-      pairs([["الخصم", formatMoney(p.discount || 0)], ["إجمالي الفاتورة", formatMoney(p.totalAmount || 0)], ["المدفوع", formatMoney(p.paidAmount || 0)], ["الباقي", formatMoney((p.totalAmount || 0) - (p.paidAmount || 0))], ["ملاحظات", esc(p.note)]]));
+      pairs([["الخصم", formatMoney(p.discount || 0)], ["إجمالي الفاتورة", formatMoney(p.totalAmount || 0)]]).replace("st-table","st-table money-blk") + pairs([["المدفوع", formatMoney(p.paidAmount || 0)]]).replace("st-table","st-table money-blk paid-blk") + pairs([["الباقي", formatMoney((p.totalAmount || 0) - (p.paidAmount || 0))], ["ملاحظات", esc(p.note)]]));
   };
   window.printVoucher = (id) => {
     const v = (appState.vouchers || []).find((x) => x.id === id);
@@ -12716,6 +12719,100 @@ body.home{padding-bottom:90px}
     closeModal("kitchenAgree");
     showToast("✅ اتسجل على حساب " + c.name);
   }
+})();
+</script>
+<style>.st-table.money-blk{font-size:11.5pt;font-weight:800;margin-top:14px;border-top:3px dashed #000}.st-table.paid-blk{font-size:14pt;border:2.5px solid #000}</style>
+<style>
+#botBar{display:none!important}
+body.home{padding-bottom:0!important}
+#marbleInvoiceModal .modal .form-group label,#purchaseInvoiceModal .modal .form-group label{font-size:.95rem!important;font-weight:900;color:#111}
+#marbleInvoiceModal .modal .form-control,#purchaseInvoiceModal .modal .form-control{font-size:17px!important;font-weight:800;color:#111}
+#marbleInvoiceModal .ov-grid table{font-size:.95rem;font-weight:700}
+#marbleInvoiceModal .ov-sum{font-size:.92rem;font-weight:700}
+#purchaseInvoiceModal .items-table{font-size:.95rem;font-weight:700}
+#marbleInvoiceModal .ov-totals{display:block}
+.mblk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border-top:3px dashed #7c3f1d;padding:12px 0 14px}
+.mblk>h4{grid-column:1/-1;margin:0;font-size:1.05rem;font-weight:900;color:#111}
+.mblk>.form-group{margin:0!important}
+.mblk>.wide{grid-column:1/-1}
+#invPaidNow,#purPaidNow{font-size:24px!important;font-weight:900!important;min-height:56px!important;background:#f0fdf4!important;border:2.5px solid #15803d!important;color:#14532d!important}
+@media(min-width:900px){#marbleInvoiceModal .mblk{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const group = (id) => $(id) && $(id).closest(".form-group");
+  const block = (title, items) => {
+    const d = document.createElement("div");
+    d.className = "mblk";
+    d.innerHTML = `<h4>${title}</h4>`;
+    items.filter(Boolean).forEach((x) => d.appendChild(x));
+    return d;
+  };
+  const label = (id, text) => {
+    const l = group(id).querySelector("label");
+    (l.querySelector("span") || l).textContent = text;
+  };
+
+  // ===== فاتورة المبيعات =====
+  const totals = document.querySelector("#marbleInvoiceModal .ov-totals");
+  label("ovBefore", "الحساب السابق");
+  const paid = group("invPaidNow");
+  paid.classList.add("wide");
+  const blocks = [
+    block("🧾 الإجمالي والخصم", ["ovGross", "invDiscount", "ovPct", "ovNet"].map(group)),
+    block("💵 المدفوع", [paid, group("invPayMethod"), group("invRemainingDisplay")]),
+    block("📒 الحساب السابق", ["ovBefore", "ovAfter"].map(group))
+  ];
+  const rest = block("📝 بيانات تانية", [...totals.children]);
+  totals.append(...blocks, rest);
+
+  // ===== فاتورة المشتريات =====
+  const pm = document.querySelector("#purchaseInvoiceModal .modal");
+  const make = (text, id) => {
+    const d = document.createElement("div");
+    d.className = "form-group";
+    d.innerHTML = `<label>${text}</label><input id="${id}" class="form-control" readonly>`;
+    return d;
+  };
+  const disc = group("purDiscount"), pPaid = group("purPaidNow"), rem = group("purRemainingDisplay");
+  disc.classList.add("wide");
+  pPaid.classList.add("wide");
+  rem.classList.add("wide");
+  const wrap = document.createElement("div");
+  wrap.append(
+    block("🏷️ الخصم", [disc]),
+    block("💵 المدفوع", [pPaid, rem]),
+    block("📒 الحساب السابق للمورد", [make("الحساب السابق", "purPrev"), make("الحساب بعد", "purAfter")])
+  );
+  pm.querySelector(".inv-totals-box").after(wrap);
+  const money = (v) => (v < 0 ? "له عندنا " : "") + formatMoney(Math.round(Math.abs(v) * 100) / 100);
+  const signed = (v) => (v < 0 ? "لينا عنده " : "") + formatMoney(Math.round(Math.abs(v) * 100) / 100);
+  function refresh() {
+    const name = $("purSupplierName").value.trim();
+    let prev = name && window.supStatement ? supStatement(name).bal : 0;
+    const old = editingPurId && (appState.purchaseInvoices || []).find((p) => p.id === editingPurId);
+    if (old && String(old.supplier).trim() === name) prev -= Number(old.totalAmount || 0) - Number(old.paidAmount || 0);
+    $("purPrev").value = signed(prev);
+    $("purAfter").value = signed(prev + purNet() - Number($("purPaidNow").value || 0));
+  }
+  ["input", "change", "click"].forEach((ev) => pm.addEventListener(ev, () => setTimeout(refresh, 0)));
+  const render = window.renderPurchaseItemsTable;
+  window.renderPurchaseItemsTable = function () { render.apply(this, arguments); refresh(); };
+  const open = window.openEditPurchase;
+  window.openEditPurchase = function () { const r = open.apply(this, arguments); refresh(); return r; };
+
+  // ===== القوائم والشركاء والكشوفات جوه "المزيد" =====
+  const more = $("moreNavBtn");
+  const items = [...document.querySelectorAll("#botBar button")];
+  const users = document.createElement("button");
+  users.type = "button";
+  users.textContent = "👥 دخول الشركاء (جيميل)";
+  users.onclick = () => $("cloudPartners").click();
+  items.push(users);
+  items.forEach((b) => (b.className = "icon-btn"));
+  more.after(...items);
+  more.addEventListener("click", () => (users.style.display = !window.cloudRoleOf || cloudRoleOf() === "owner" ? "" : "none"));
 })();
 </script>
 </body>
