@@ -1,21 +1,30 @@
-const CACHE = "taha-v1";
-const FILES = ["./", "index.html"];
-const LIBS = ["https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js", "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js", "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"];
+const CACHE = "hesabat-v1";
+const FB = "https://www.gstatic.com/firebasejs/10.12.2/firebase-";
+const FILES = ["./", "index.html", "manifest.json", "icon.png",
+  FB + "app-compat.js", FB + "auth-compat.js", FB + "firestore-compat.js"];
+
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then(async (c) => {
-    await c.addAll(FILES);
-    await Promise.all(LIBS.map((u) => fetch(u, { mode: "no-cors" }).then((r) => c.put(u, r)).catch(() => {})));
-  }).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil(caches.keys()
+    .then((keys) => Promise.all(keys.filter((k) => k.startsWith("hesabat-") && k !== CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
 self.addEventListener("fetch", (e) => {
-  const req = e.request, url = new URL(req.url);
-  const own = url.origin === location.origin, lib = url.hostname === "www.gstatic.com";
-  if (req.method !== "GET" || (!own && !lib)) return;
-  const net = () => fetch(req).then((r) => {
-    if (r.ok || r.type === "opaque") { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-    return r;
-  });
-  const saved = () => caches.match(req, { ignoreSearch: own }).then((r) => r || (req.mode === "navigate" ? caches.match("index.html") : Response.error()));
-  e.respondWith(lib ? caches.match(req).then((r) => r || net()) : net().catch(saved));
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const own = req.url.startsWith(self.registration.scope);
+  if (!own && !req.url.startsWith(FB)) return;
+  const save = (res) => {
+    if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(req, copy))); }
+    return res;
+  };
+  const cached = () => caches.match(req, { ignoreSearch: own });
+  // ملفات البرنامج: من النت الأول عشان التحديثات توصل، ولو مفيش نت من المحفوظ
+  e.respondWith(own
+    ? fetch(req).then(save).catch(() => cached().then((r) => r || caches.match("index.html")))
+    : cached().then((r) => r || fetch(req).then(save)));
 });

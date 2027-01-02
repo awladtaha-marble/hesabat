@@ -1,1 +1,13 @@
-{"name": "حسابات أولاد طه", "short_name": "طه أونلاين", "lang": "ar", "dir": "rtl", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#0f766e", "theme_color": "#0f766e", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}]}
+{
+  "name": "حسابات وفواتير معرض اولاد طه",
+  "short_name": "أولاد طه",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f766e",
+  "theme_color": "#0f766e",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}
