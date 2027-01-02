@@ -2703,7 +2703,7 @@
     // ==========================================
     // 2. IndexedDB + Dual-Write Persistence Layer
     // ==========================================
-    window.BR = localStorage.getItem("branch") === "2" ? "_b2" : "";
+    window.BR = localStorage.getItem("branch") === "2" && sessionStorage.getItem("b2ok") === "1" ? "_b2" : "";
     const DB_NAME = "AwladTahaAccountsDB" + BR;
     const DB_VERSION = 1;
     const STORE_STATE = "app_state";
@@ -8837,7 +8837,7 @@ function openStairs() {
   <h2 style="margin:0;">🪨 حسابات أولاد طه</h2>
   <div id="cloudGateMsg" style="font-weight:800;">جاري التحميل... (محتاج إنترنت)</div>
   <form id="userForm" style="display:none;flex-direction:column;gap:10px;width:min(320px,100%);">
-    <input id="userName" placeholder="اسم المستخدم" autocomplete="username" dir="ltr" style="padding:13px;border-radius:12px;border:0;font:800 1rem inherit;text-align:center;">
+    <input id="userName" placeholder="الإيميل أو اسم المستخدم" autocomplete="username" dir="ltr" style="padding:13px;border-radius:12px;border:0;font:800 1rem inherit;text-align:center;">
     <input id="userPass" type="password" placeholder="كلمة السر" autocomplete="current-password" dir="ltr" style="padding:13px;border-radius:12px;border:0;font:800 1rem inherit;text-align:center;">
     <button type="submit" style="background:#facc15;color:#111;border:0;border-radius:12px;padding:13px;font:900 1rem inherit;">دخول</button>
     <div id="userErr" style="font-weight:900;color:#fde68a;"></div>
@@ -8858,7 +8858,7 @@ function openStairs() {
     auth.signInWithPopup(provider).catch((e) => gateMsg("الدخول منجحش: " + e.code, true));
   };
   const DOMAIN = "@taha.local", MAX_DEFAULT = 7;
-  const toMail = (u) => { u = u.trim().toLowerCase(); return /^[a-z0-9._-]{3,20}$/.test(u) ? u + DOMAIN : null; };
+  const toMail = (u) => { u = u.trim().toLowerCase(); if (/^[^\s@]+@gmail\.com$/.test(u)) return u; return /^[a-z0-9._-]{3,20}$/.test(u) ? u + DOMAIN : null; };
   const showName = (m) => m.endsWith(DOMAIN) ? m.slice(0, -DOMAIN.length) : m;
   const authError = (e) => ({
     "auth/operation-not-allowed": "الدخول بكلمة سر لسه مش مفعّل في Firebase",
@@ -9035,7 +9035,7 @@ function openStairs() {
     diff(a.purchaseInvoices, b.purchaseInvoices, (x) => out.push({ text: `📥 فاتورة شراء جديدة من ${x.supplier}`, p: x.id }), (x) => out.push({ text: `✏️ تعديل فاتورة شراء ${x.supplier}`, p: x.id }), () => out.push("🗑️ حذف فاتورة شراء"));
     diff(a.quotes, b.quotes, (q) => out.push(`📝 عرض سعر جديد: ${q.name} ${money(q.amount)}`), (q) => out.push(`✏️ تعديل عرض سعر: ${q.name} ${money(q.amount)}`), null);
     diff(a.cashMoves, b.cashMoves, (m) => out.push(`🔐 حركة خزنة: ${money(m.amount)}${m.note ? " - " + m.note : ""}`), null, (m) => out.push(`🗑️ حذف حركة خزنة: ${money(m.amount)}`));
-    diff(a.agreements, b.agreements, (x) => out.push(`🤝 اتفاق جديد: ${x.name} (${x.by || ""})`), (x) => out.push(`🤝 اتفاق اتعدل: ${x.name} (${x.by || ""})`), null);
+    diff(a.agreements, b.agreements, (x) => out.push(`🤝 اتفاق جديد: ${x.name} (${x.by || ""})${x.text ? " — " + x.text : ""}`), (x) => out.push(`🤝 اتفاق اتعدل: ${x.name} (${x.by || ""})${x.text ? " — " + x.text : ""}`), null);
     diff(a.jobs, b.jobs, (j) => out.push(`📋 شغلانة جديدة: ${j.name}`), (j) => out.push(`📋 تحديث شغل: ${j.name}`), null);
     return out;
   }
@@ -9271,13 +9271,9 @@ function openStairs() {
     const reopen = () => document.getElementById("cloudPartners").onclick();
     const all = data.editors.map((m) => [m, "يعدّل"]).concat(data.viewers.map((m) => [m, "يتفرج"]));
     box.innerHTML = `<div class="modal"><div class="modal-header"><h2>👥 المستخدمين (${all.length} من ${max})</h2><button class="close-btn" onclick="closeModal('accessModal')">✕</button></div>
-      ${all.map(([m, r], i) => `<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;"><bdi>${escapeHtml(showName(m))}</bdi><span>${r} <button type="button" data-n="${i}">✏️ ${escapeHtml((data.names || {})[m] || "الاسم")}</button> <button type="button" data-i="${i}">حذف</button></span></div>`).join("")}
-      <div class="form-group"><label>اسمك إنت (بيظهر في رسايلك)</label><input id="accMe" class="form-control" value="${escapeHtml((data.names || {})[email] || "")}" /></div>
-      <div class="form-group"><label>اسم الشخص (بيظهر في رسايله)</label><input id="accPerson" class="form-control" /></div>
+      ${all.map(([m, r], i) => `<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;"><bdi>${escapeHtml(showName(m))}</bdi><span><button type="button" data-i="${i}">حذف</button></span></div>`).join("")}
       <div class="form-group"><label>إيميل الجيميل بتاعه</label><input type="email" id="accName" class="form-control" dir="ltr" autocomplete="off" /></div>
-      <div class="form-group"><select id="accRole" class="form-control"><option value="viewers">يتفرج بس</option><option value="editors">يعدّل</option></select></div>
-      <button type="button" id="accAdd" class="btn btn-tx" style="width:100%;">➕ إضافة مستخدم</button>
-      <div class="form-group" style="margin-top:14px;"><label>أقصى عدد مستخدمين (غير صاحب المحل)</label><input type="number" id="accMax" class="form-control" min="1" value="${max}" /></div></div>`;
+      <button type="button" id="accAdd" class="btn btn-tx" style="width:100%;">➕ إضافة شريك</button></div>`;
     box.querySelectorAll("[data-i]").forEach((b) => (b.onclick = async () => {
       const mail = all[b.dataset.i][0];
       if (!confirm(`تحذف ${showName(mail)}؟`)) return;
@@ -9286,24 +9282,6 @@ function openStairs() {
       await accessRef.set(data);
       reopen();
     }));
-    const setName = async (mail, name) => {
-      data.names = data.names || {};
-      data.names[mail] = String(name).trim();
-      await accessRef.set(data);
-      if (mail === email && window.loadPerson) await loadPerson();
-      showToast("✅ اتحفظ الاسم");
-      reopen();
-    };
-    box.querySelector("#accMe").onchange = (e) => setName(email, e.target.value);
-    box.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => {
-      const mail = all[b.dataset.n][0], name = prompt(`اسم صاحب المستخدم ${showName(mail)}`, (data.names || {})[mail] || "");
-      if (name !== null) setName(mail, name);
-    }));
-    box.querySelector("#accMax").onchange = async (e) => {
-      data.max = Math.max(1, Math.floor(Number(e.target.value)) || MAX_DEFAULT);
-      await accessRef.set(data);
-      reopen();
-    };
     box.querySelector("#accAdd").onclick = async (ev) => {
       const mail = box.querySelector("#accName").value.trim().toLowerCase();
       if (!/^[^\s@]+@gmail\.com$/.test(mail)) return alert("اكتب إيميل جيميل صحيح، وآخره @gmail.com");
@@ -9311,9 +9289,12 @@ function openStairs() {
       if (all.length >= max) return alert(`وصلت لأقصى عدد (${max})`);
       ev.target.disabled = true;
       try {
-        data[box.querySelector("#accRole").value].push(mail);
-        data.names = { ...(data.names || {}), [mail]: box.querySelector("#accPerson").value.trim() };
+        const pass = Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join("");
+        try { await makeUser(mail, pass); } catch (e) { if (!["auth/wrong-password", "auth/invalid-credential", "auth/invalid-login-credentials"].includes(e.code)) throw e; }
+        data.editors.push(mail);
         await accessRef.set(data);
+        await auth.sendPasswordResetEmail(mail);
+        alert("✅ اتضاف. بعتنا رابط على إيميله يعمل منه كلمة السر (يبص في Spam كمان).");
         reopen();
       } catch (e) {
         ev.target.disabled = false;
@@ -9328,6 +9309,7 @@ function openStairs() {
     ready = false;
     if (!user) return gateMsg("سجل دخولك عشان تشوف الحسابات", true);
     email = user.email.toLowerCase();
+      window.cloudSetAccess = async (roles) => { const d = (await accessRef.get()).data(); for (const [m, can] of Object.entries(roles)) { d.editors = (d.editors || []).filter((x) => x !== m); d.viewers = (d.viewers || []).filter((x) => x !== m); (can ? d.editors : d.viewers).push(m); } await accessRef.set(d); };
       window.cloudEmail = email; window.cloudRoleOf = () => role; window.cloudAccessList = async () => (await accessRef.get()).data();
     window.cloudName = email.split("@")[0];
     if (window.loadPerson) loadPerson();
@@ -10138,7 +10120,19 @@ const SEC=[
  ["stairs","🪜 حسابات الدرج",["حسابات الدرج"],["openStairs"],[]],
  ["admin","⚙️ الإعدادات والنسخ والتصدير",[],["openSettingsModal","openBackupModal"],[]]
 ];
+const ACT=[
+ ["del","🗑️ الحذف",/^(deleteEntry|deleteTransaction|deleteInvoiceFromArchive|deleteCurrentEditingInvoice|deleteVoucher|deleteCashMove|deletePurchaseInvoice|deleteStockAudit|deleteQuote|delJob|apptDelete|delPhoto|permanentlyDeleteFromTrash|emptyTrashBin)$/],
+ ["edit","✏️ تعديل حاجة متسجلة قبل كده",/^(openEntryEditor|saveEntry|openEditInvoice|openEditPurchase|openEditInventoryItemModal|openStockAuditModal|saveCompactCustomerAccounts)$/],
+ ["trash","♻️ المحذوفات والاسترجاع",/^(openTrashModal|restoreFromTrash|restoreVoucher|restoreSnapshot)$/],
+ ["disc","🏷️ أزرار الخصم",/^(discountInvoiceRemainder|discountPurRemainder|quickDiscountRemainingAndSend)$/],
+ ["wa","📲 إرسال رسايل للزباين",/^(sendWhatsAppReminder|openBulkReminderModal|sendLedgerWhatsApp|triggerQuickWhatsApp|triggerQuickWhatsAppAndReceipt|sendReceiptToCustomerWhatsApp|openReceiptCustomerChat|shareVoucher|shareQuote|sendCompactSummaryWhatsApp)$/],
+ ["export","⬇️ تنزيل وتصدير البيانات",/^(openBackupModal|manualDownloadJSON|exportCustomersCSV|exportCustomersExcel|exportLedgerCSV|exportCollectionReportCSV|exportUnsentContactsVCF|copyAllRemindersText)$/],
+ ["print","🖨️ الطباعة",/^(printInvoice|printPurchase|printWorkOrder)$/]
+];
 const all=()=>(appState.settings.perms||{});
+document.addEventListener("click",ev=>{const el=ev.target.closest&&ev.target.closest("[onclick]");if(!el)return;
+  const fns=(el.getAttribute("onclick").match(/[A-Za-z_]\w*(?=\()/g)||[]),h=hidden();
+  if(ACT.some(([k,,re])=>h.includes(k)&&fns.some(f=>re.test(f)))){ev.preventDefault();ev.stopImmediatePropagation();alert("🔒 الإجراء ده مقفول على حسابك")}},true);
 const hidden=()=>window.cloudRoleOf&&cloudRoleOf()!=="owner"?all()[window.cloudEmail]||[]:[];
 SEC.forEach(([k,,,fns])=>fns.forEach(fn=>{const old=window[fn];if(typeof old!=="function")return;
   window[fn]=function(){if(hidden().includes(k))return alert("🔒 القسم ده مقفول على حسابك");return old.apply(this,arguments)}}));
@@ -10160,10 +10154,12 @@ window.openPerms=async function(){
   const list=[...new Set([...(a.editors||[]),...(a.viewers||[])])].filter(e=>e!==window.cloudEmail);
   let m=document.getElementById("permModal");if(!m){m=document.createElement("div");m.id="permModal";m.className="modal-backdrop";document.body.appendChild(m)}
   m.innerHTML=`<div class="modal"><div class="modal-header"><h2>🔑 صلاحيات الشركاء</h2><button type="button" class="close-btn" onclick="closeModal('permModal')">✕</button></div>
-  <p>شيل العلامة من القسم اللي مش عايز الشريك يستخدمه.</p>${list.map(e=>`<details data-mail="${escapeHtml(e)}"><summary>👤 ${escapeHtml(e)}</summary>${SEC.map(([k,label])=>`<label style="display:block;padding:8px 0"><input type="checkbox" value="${k}"${(all()[e]||[]).includes(k)?"":" checked"}> ${label}</label>`).join("")}</details>`).join("")||"<p>مفيش شركاء مضافين لسه.</p>"}
+  <p>شيل العلامة من أي حاجة مش عايزها للشريك، ورجّعها وقت ما تحب.</p>${list.map(e=>`<details data-mail="${escapeHtml(e)}"><summary>👤 ${escapeHtml(e)}</summary><label style="display:block;padding:8px 0;font-weight:900"><input type="checkbox" class="canEdit"${(a.editors||[]).includes(e)?" checked":""}> ✍️ يضيف ويعدّل (من غيرها يتفرج بس)</label>${SEC.concat(ACT).map(([k,label])=>`<label style="display:block;padding:8px 0"><input type="checkbox" value="${k}"${(all()[e]||[]).includes(k)?"":" checked"}> ${label}</label>`).join("")}</details>`).join("")||"<p>مفيش شركاء مضافين لسه.</p>"}
   <button type="button" class="btn btn-tx" style="width:100%;padding:12px;margin-top:10px" onclick="savePerms()">💾 حفظ</button></div>`;
   openModal("permModal")};
-window.savePerms=async function(){const p={...all()};document.querySelectorAll("#permModal details").forEach(d=>p[d.dataset.mail]=[...d.querySelectorAll("input:not(:checked)")].map(i=>i.value));
+window.savePerms=async function(){const p={...all()};document.querySelectorAll("#permModal details").forEach(d=>p[d.dataset.mail]=[...d.querySelectorAll("input:not(.canEdit):not(:checked)")].map(i=>i.value));
+  const roles={};document.querySelectorAll("#permModal details").forEach(d=>roles[d.dataset.mail]=d.querySelector(".canEdit").checked);
+  try{await cloudSetAccess(roles)}catch(e){return alert("متحفظش، اتأكد من النت")}
   appState.settings.perms=p;await persistState(true);renderAll();closeModal("permModal")};
 btn.onclick=openPerms;document.getElementById("homeDash").appendChild(btn);
 let wait=0;new MutationObserver(()=>{if(!wait)wait=setTimeout(()=>{wait=0;paint()},50)}).observe(document.body,{childList:true,subtree:true});
@@ -10526,7 +10522,7 @@ window.openReport=function(kind,from,to){
 };
 const grid=$("groupGrid");
 const q=document.createElement("div");q.id="quadGrid";
-[["🗓️","فواتير اليوم",()=>openToday()],].forEach(([icon,label,go])=>{
+[["🗓️","فواتير اليوم",()=>openTodayInvoices()],].forEach(([icon,label,go])=>{
   const b=document.createElement("button");b.type="button";b.className="home-tile";b.innerHTML=`<div style="font-size:1.8rem">${icon}</div>${label}`;b.onclick=go;q.appendChild(b)});
 grid.parentNode.insertBefore(q,grid);
 const low=document.createElement("div");low.id="repGrid";low.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0";
@@ -10538,7 +10534,7 @@ function box(title,body){
   m.innerHTML=`<div class="modal"><div class="modal-header"><h2>${title}</h2><button type="button" class="close-btn" onclick="closeModal('tdModal')">✕</button></div>${body}</div>`;openModal("tdModal");return m;
 }
 const card=(i,html)=>`<div class="ledger-box-card" data-i="${i}" style="margin-bottom:5px;cursor:pointer">${html}</div>`;
-window.openToday=function(){
+window.openTodayInvoices=function(){
   const t=todayStr(),rows=[];
   if(!blocked("sales"))appState.customers.forEach(c=>(c.transactions||[]).forEach(x=>{if(x.type==="invoice"&&x.date===t)rows.push({kind:"بيع",name:c.name,amount:Number(x.amount||0),go:()=>openCustomerDetailModal(c.id)})}));
   if(!blocked("buy"))(appState.purchaseInvoices||[]).forEach(p=>{if(p.date===t)rows.push({kind:"شراء",name:p.supplier||"مورد غير محدد",amount:Number(p.totalAmount||0),go:()=>purImage(p.id)})});
@@ -12506,7 +12502,8 @@ body.home{padding-bottom:90px}
   b.textContent = BR ? "🏬 معرض أحمد ممدوح ⇄" : "🏛️ المعرض الأساسي ⇄";
   if (BR) { b.style.background = "#7c3aed"; document.body.style.borderTop = "8px solid #7c3aed"; }
   b.onclick = () => {
-    if (!confirm(BR ? "تروح للمعرض الأساسي؟" : "تروح لمعرض أحمد ممدوح؟")) return;
+    if (BR) { if (!confirm("تروح للمعرض الأساسي؟")) return; sessionStorage.removeItem("b2ok"); }
+    else { const pin = prompt("الرقم السري لمعرض أحمد ممدوح"); if (pin === null) return; if (pin.trim().replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)) !== "147852") return alert("الرقم السري غلط"); sessionStorage.setItem("b2ok", "1"); }
     localStorage.setItem("branch", BR ? "1" : "2");
     location.reload();
   };
@@ -12667,11 +12664,15 @@ body.home{padding-bottom:90px}
   box.innerHTML = `<label>🤝 تفاصيل الاتفاق مع الزبون</label>
     <div style="font-size:.78rem">قول: أنا فلان، اتفقت مع فلان على النوع، الدرجة، المقاس، السعر، ويوم التسليم</div>
     <textarea class="agText form-control" rows="4"></textarea>
-    <button type="button" class="btn btn-ledger agType">⌨️ اتكلم ويتكتب</button>
+    <button type="button" class="btn btn-ledger agType">🎤 قول الاتفاق ويتكتب</button>
     <button type="button" class="btn btn-ledger agRec">🎙️ سجّل صوت</button>
     <audio class="agPlay" controls style="width:100%;display:none;margin-top:6px"></audio>
     <button type="button" class="btn btn-ledger agShare" style="display:none">📤 ابعت التسجيل</button>`;
-  host.after(box);
+  const head = host.closest(".modal") && host.closest(".modal").querySelector(".modal-header");
+  if (head) head.after(box); else host.after(box);
+  const write = box.querySelector(".agType");
+  write.style.cssText = "width:100%;background:#0369a1;color:#fff;font-weight:900;padding:13px;margin-bottom:6px";
+  box.querySelector(".agText").before(write);
 
   let blob = null, fresh = false, rec = null, done = null, speech = null, ticket = 0, url = "";
   function show(b) {
@@ -12717,7 +12718,7 @@ body.home{padding-bottom:90px}
     s.lang = "ar-EG";
     s.onresult = (e) => { const said = e.results[e.resultIndex][0].transcript; q$("agText").value = (q$("agText").value + " " + said).trim(); };
     s.onerror = (e) => { if (e.error !== "no-speech" && speech === s) { speech = null; alert("مقدرتش أسمعك، جرّب تاني"); } };
-    s.onend = () => { if (speech === s) { try { s.start(); return; } catch (e) { speech = null; } } q$("agType").textContent = "⌨️ اتكلم ويتكتب"; };
+    s.onend = () => { if (speech === s) { try { s.start(); return; } catch (e) { speech = null; } } q$("agType").textContent = "🎤 قول الاتفاق ويتكتب"; };
     s.start();
     q$("agType").textContent = "⏹️ وقّف الكتابة";
   };
@@ -12948,6 +12949,88 @@ body.home{padding-bottom:90px}
       return out;
     };
   }
+
+  // ===== الاتفاق بالصوت في الرئيسية =====
+  setTimeout(() => {
+    const dash = $("homeDash");
+    if (!dash) return;
+    const card = document.createElement("div");
+    card.id = "homeVoice";
+    card.style.cssText = "background:#fff;color:#111;border-radius:16px;padding:12px;margin:10px 0;box-shadow:0 3px 12px #0001";
+    card.innerHTML = `<div class="hvHost"></div><input id="hvName" class="form-control" placeholder="اسم العميل (لو عارفه)" autocomplete="off" style="margin:6px 0"><button type="button" id="hvSave" class="big-save-btn">💾 حفظ الاتفاق</button>`;
+    dash.prepend(card);
+    setTimeout(() => {
+      const find = (t) => [...document.querySelectorAll("button")].find((b) => b.offsetParent && !b.closest(".modal") && b.textContent.replace(/[^\u0621-\u064A ]/g, "").trim() === t);
+      const pair = [find("فاتورة بيع"), find("فاتورة شراء")].filter(Boolean);
+      const inv = document.createElement("div");
+      inv.id = "homeInv";
+      pair.forEach((b) => inv.appendChild(b));
+      dash.prepend(card);
+      card.after(inv);
+    }, 800);
+    const box = makeBox(card.querySelector(".hvHost"));
+    $("hvSave").onclick = async () => {
+      await box.stopAll();
+      const text = box.text, audio = box.audio;
+      if (!text && !audio) return alert("قول الاتفاق أو اكتبه الأول");
+      $("hvSave").disabled = true;
+      try {
+        await record({ ref: "m_" + Date.now(), kind: "اتفاق", name: $("hvName").value.trim() || "عميل من غير اسم", phone: "", summary: "", text, audio });
+        box.reset(); $("hvName").value = ""; showToast("✅ الاتفاق اتحفظ في سجل الاتفاقات");
+      } finally { $("hvSave").disabled = false; }
+    };
+  }, 0);
+
+  // ===== خانة الصوت في باقي الشاشات =====
+  const snap = (arr) => new Map((arr || []).map((x) => [x.id, JSON.stringify(x)]));
+  const changed = (before, arr) => (arr || []).find((x) => before.get(x.id) !== JSON.stringify(x));
+  const allTx = () => appState.customers.flatMap((c) => (c.transactions || []).map((t) => ({ ...t, cName: c.name, cPhone: c.phone })));
+  const take = async (box) => { await box.stopAll(); return { text: box.text, audio: box.audio }; };
+  function attach(noteId, openName, saveName, getList, info) {
+    const host = $(noteId) && $(noteId).closest(".form-group");
+    if (!host || !window[openName] || !window[saveName]) return;
+    const box = makeBox(host), open = window[openName], save = window[saveName];
+    window[openName] = function () { box.reset(); return open.apply(this, arguments); };
+    window[saveName] = async function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      const said = await take(box), before = snap(getList());
+      const out = await save.call(this, e);
+      const x = changed(before, getList());
+      if (x && (said.text || said.audio)) { await record({ ref: x.id, ...info(x), ...said }); box.reset(); }
+      return out;
+    };
+  }
+  attach("txNote", "openTxModal", "submitTransaction", allTx, (t) => ({ kind: "حركة حساب", name: t.cName, phone: t.cPhone, summary: `المبلغ: ${formatMoney(t.amount)} ج.م` }));
+  attach("purNote", "openPurchaseInvoiceModal", "savePurchaseInvoice", () => appState.purchaseInvoices, (x) => ({ kind: "فاتورة شراء", name: x.supplier, summary: "" }));
+
+  const quickOpen = window.openQuick;
+  if (quickOpen) window.openQuick = function () {
+    quickOpen.apply(this, arguments);
+    const btn = $("qkSave"), box = makeBox($("qkName")), go = btn.onclick;
+    btn.onclick = async () => {
+      const said = await take(box), before = snap(appState.vouchers);
+      await go();
+      const v = changed(before, appState.vouchers);
+      if (!v || !(said.text || said.audio)) return;
+      await record({ ref: v.id, kind: "إذن قبض", name: v.name, phone: v.phone, summary: `المبلغ: ${formatMoney(v.amount)} ج.م`, ...said });
+    };
+  };
+
+  const apForm = window.apptForm;
+  if (apForm) window.apptForm = function () {
+    apForm.apply(this, arguments);
+    const btn = document.querySelector('[onclick^="apptSave("]');
+    if (!btn) return;
+    const mark = document.createElement("div"); btn.before(mark);
+    window.apptVoice = makeBox(mark);
+  };
+  const apSave = window.apptSave;
+  if (apSave) window.apptSave = async function () {
+    const box = window.apptVoice, said = box ? await take(box) : {}, before = snap(appState.appointments);
+    await apSave.apply(this, arguments);
+    const a = changed(before, appState.appointments);
+    if (a && (said.text || said.audio)) await record({ ref: a.id, kind: "معاد", name: a.name, phone: a.phone, summary: `اليوم: ${a.start}`, ...said });
+  };
 
   // ===== إذن القبض والصرف =====
   const reason = $("vReason") && $("vReason").closest(".form-group");
@@ -13752,5 +13835,40 @@ body.home{padding-bottom:0!important}
   document.getElementById("topInvoices").after(b);
 })();
 </script>
+<style>#quadGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#quadGrid .home-tile{grid-column:auto!important;min-height:104px!important;font-size:.85rem;padding:6px}#quadGrid .home-tile>div,#quadGrid .home-tile>b{font-size:1.9rem!important;line-height:1.2}</style>
+<style>#homeInv,#homeDash div:has(>.home-tile),#quadGrid,#groupGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}#homeInv{margin:10px 0}#homeInv>button,#homeDash .home-tile,#quadGrid .home-tile,#groupGrid .home-tile{grid-column:auto!important;height:104px!important;min-height:104px!important;width:100%;font-size:.85rem!important;overflow:hidden}</style>
+<style>#homeInv>button{border-radius:16px!important;border:0!important;margin:0!important;color:#fff;font-weight:900}</style>
+<script>
+// ===== ترتيب الرئيسية: الفواتير فوق، التقارير تحت، والاتفاق آخر الصفحة =====
+setTimeout(() => {
+  const dash = document.getElementById("homeDash"), inv = document.getElementById("homeInv"), card = document.getElementById("homeVoice");
+  if (!dash || !inv || !card) return;
+  const clean = (e) => e.textContent.replace(/[^\u0621-\u064A ]/g, "").trim();
+  const reports = [...document.querySelectorAll("button")].filter((b) => b.offsetParent && !b.closest(".modal") && /^تقرير/.test(clean(b)));
+  const box = document.createElement("div");
+  box.id = "homeReports";
+  const seen = new Set();
+  reports.forEach((b) => {
+    if (seen.has(clean(b))) return (b.style.display = "none");
+    seen.add(clean(b));
+    b.classList.add("home-tile");
+    box.appendChild(b);
+  });
+  dash.prepend(inv);
+  dash.append(box, card);
+  // شبكة واحدة من غير خانات فاضية
+  const tiles = [...dash.querySelectorAll(".home-tile, #homeInv > button")].filter((b) => b.offsetParent);
+  const wraps = new Set();
+  tiles.forEach((t) => { for (let w = t.parentElement; w && w !== dash; w = w.parentElement) wraps.add(w); });
+  wraps.forEach((w) => w.classList.add("flat"));
+  [dash, ...wraps].forEach((w) => [...w.children].forEach((c) => {
+    if (!wraps.has(c) && !c.matches(".home-tile, #homeInv > button, style, script")) c.classList.add("wide");
+  }));
+  card.classList.add("last");
+  dash.classList.add("one");
+}, 1600);
+</script>
+<style>#homeReports{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}#homeReports>button{height:104px!important;min-height:104px!important;width:100%;margin:0!important;border-radius:16px!important;font-size:.85rem!important;grid-column:auto!important}</style>
+<style>#homeDash.one:not([style*="none"]){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px;align-content:start}#homeDash.one .flat{display:contents!important}#homeDash.one .home-tile{order:2;margin:0!important}#homeDash.one #homeInv>button{order:1;height:104px!important;min-height:104px!important;font-size:.85rem!important}#homeDash.one #homeReports>button{order:3}#homeDash.one .wide{order:4;grid-column:1/-1}#homeDash.one .last{order:5}</style>
 </body>
 </html>
