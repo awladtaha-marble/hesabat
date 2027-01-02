@@ -8858,7 +8858,8 @@ function openStairs() {
     auth.signInWithPopup(provider).catch((e) => gateMsg("الدخول منجحش: " + e.code, true));
   };
   const DOMAIN = "@taha.local", MAX_DEFAULT = 7;
-  const toMail = (u) => { u = u.trim().toLowerCase(); if (/^[^\s@]+@gmail\.com$/.test(u)) return u; return /^[a-z0-9._-]{3,20}$/.test(u) ? u + DOMAIN : null; };
+  const cleanMail = (v) => String(v).normalize("NFKC").replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 1776).replace(/[\s\p{Cf}]/gu, "").toLowerCase();
+  const toMail = (u) => { u = cleanMail(u); if (/^[^\s@]+@gmail\.com$/.test(u)) return u; return /^[a-z0-9._-]{3,20}$/.test(u) ? u + DOMAIN : null; };
   const showName = (m) => m.endsWith(DOMAIN) ? m.slice(0, -DOMAIN.length) : m;
   const authError = (e) => ({
     "auth/operation-not-allowed": "الدخول بكلمة سر لسه مش مفعّل في Firebase",
@@ -9283,8 +9284,8 @@ function openStairs() {
       reopen();
     }));
     box.querySelector("#accAdd").onclick = async (ev) => {
-      const mail = box.querySelector("#accName").value.trim().toLowerCase();
-      if (!/^[^\s@]+@gmail\.com$/.test(mail)) return alert("اكتب إيميل جيميل صحيح، وآخره @gmail.com");
+      const mail = cleanMail(box.querySelector("#accName").value);
+      if (!/^[^\s@]+@gmail\.com$/.test(mail)) return alert("الإيميل اللي وصل للبرنامج: " + mail + "\nلازم يكون آخره @gmail.com");
       if (all.some(([m]) => m === mail)) return alert("الاسم ده متضاف قبل كده");
       if (all.length >= max) return alert(`وصلت لأقصى عدد (${max})`);
       ev.target.disabled = true;
