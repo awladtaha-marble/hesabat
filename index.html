@@ -2852,6 +2852,10 @@
         appState.activity = loaded.activity || [];
         appState.appointments = loaded.appointments || [];
         appState.imports = loaded.imports || [];
+        appState.msgs = loaded.msgs || [];
+        appState.remnants = loaded.remnants || [];
+        appState.profits = loaded.profits || [];
+        appState.signs = loaded.signs || [];
         appState.importLists = loaded.importLists || [];
       }
       const initSearch = document.getElementById("searchInput");
@@ -8899,7 +8903,7 @@ function openStairs() {
   const metaRef = db.doc("state/meta" + BR), accessRef = db.doc("config/access");
   const chunkRef = (i) => db.doc("state/c" + i + BR);
   const localSave = persistState;
-  const LISTS = ["tasks", "crafts", "agreements", "customers", "savedItems", "purchaseInvoices", "stockAudits", "vouchers", "cashMoves", "trashInvoices", "activity", "quotes", "notes", "trashVouchers", "imports", "importLists", "appointments", "jobs", "workers", "attendance", "staffPays"];
+  const LISTS = ["tasks", "crafts", "agreements", "customers", "savedItems", "purchaseInvoices", "stockAudits", "vouchers", "cashMoves", "trashInvoices", "activity", "quotes", "notes", "trashVouchers", "imports", "importLists", "msgs", "remnants", "profits", "signs", "appointments", "jobs", "workers", "attendance", "staffPays"];
   let role = null, email = "", ready = false, synced = "", queue = Promise.resolve(), stop = null;
   const brKey = (k) => (k === "cloudRev" || k === "cloudPending" ? k + BR : k);
   const get = (k) => { try { return localStorage.getItem(brKey(k)); } catch (e) { return null; } };
@@ -10096,6 +10100,8 @@ async function invoiceToQuote(custId, txId) {
     ["👷", "العمال", ["#homeStaff"]],
     ["🪜", "حسابات الدرج", ["حسابات الدرج"]],
     ["🪨", "حسابات المطابخ", ["حسابات المطابخ"]],
+    ["💬", "رسائل الشركاء", ["#homeMsgs"]],
+    ["🧰", "أدوات الشغل", ["#homeRem", "#homeProfit", "#homeSign"]],
     ["🔔", "المتابعة", ["#homeNews", "#homeBoard", "#homeNotif", "#homePerms"]]
   ];
   const sheet = document.createElement("div");
@@ -10320,7 +10326,9 @@ function ping(){
   if(!topic())return;
   fetch("https://ntfy.sh/"+topic(),{method:"POST",body:"🔔 في حاجة جديدة في البرنامج"}).catch(()=>{});
 }
-function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.frequency.value=880;o.connect(a.destination);o.start();o.stop(a.currentTime+.35)}catch(e){}}
+let actx;const audio=()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}return actx};
+document.addEventListener("pointerdown",audio,{capture:true});
+function beep(){try{const a=audio();[0,.25,.5].forEach(t=>{const o=a.createOscillator();o.frequency.value=988;o.connect(a.destination);o.start(a.currentTime+t);o.stop(a.currentTime+t+.18)})}catch(e){}}
 window.openPhoneNotif=async function(){
   if(!topic()){
     if(!window.cloudRoleOf||cloudRoleOf()!=="owner")return alert("صاحب المحل لازم يفتح الشاشة دي الأول");
@@ -12046,7 +12054,7 @@ setInterval(()=>{if(!window.cloudRoleOf||cloudRoleOf()!=="owner"||!window.staffC
     $("#cuSave").onclick = async () => {
       const ctype = $("#cuType").value, amount = round(Number($("#cuAmount").value || 0)), text = $("#cuNote").value.trim();
       if (!(amount > 0)) return alert("اكتب مبلغ أكبر من صفر");
-      if (ctype !== "give" && amount > balance(id)) return alert(`المبلغ أكبر من الباقي في العهدة (${formatMoney(balance(id))})`);
+      if (ctype === "return" && amount > balance(id)) return alert(`المبلغ أكبر من الباقي في العهدة (${formatMoney(balance(id))})`);
       $("#cuSave").disabled = true;
       const w = $("#cuW").value;
       move({ ...(ctype === "give" ? { type: "move", w, to: id } : ctype === "return" ? { type: "move", w: id, to: w } : { type: "out", w: id }), amount, custodyId: id, ctype, date: $("#cuDate").value || todayStr(), note: `${{ give: "تسليم عهدة", spend: "مصروف من العهدة", return: "رد للخزنة" }[ctype]} — ${a.name} (${a.holder})${text ? " — " + text : ""}` });
@@ -12071,7 +12079,7 @@ setInterval(()=>{if(!window.cloudRoleOf||cloudRoleOf()!=="owner"||!window.staffC
   const savePur = window.savePurchaseInvoice;
   window.savePurchaseInvoice = function () {
     const paid = Number(document.getElementById("purPaidNow").value || 0), w = walletOf(getPay("purPaidNow"));
-    if (!document.getElementById("purPaidNow").readOnly && paid > 0 && isCustody(w) && paid > balance(w)) return alert(`المدفوع أكبر من الباقي في العهدة (${formatMoney(balance(w))})`);
+    if (!document.getElementById("purPaidNow").readOnly && false) return alert(`المدفوع أكبر من الباقي في العهدة (${formatMoney(balance(w))})`);
     return savePur.apply(this, arguments);
   };
   const host = document.getElementById("ovWork").closest(".form-group");
@@ -12100,7 +12108,7 @@ setInterval(()=>{if(!window.cloudRoleOf||cloudRoleOf()!=="owner"||!window.staffC
     if (!w && !amount) return true;
     if (!w || !(amount > 0)) return alert("مصروف العهدة: اختار العهدة واكتب المبلغ"), false;
     const left = round(balance(w) + (m && m.w === w ? m.amount : 0));
-    if (amount > left) return alert(`مصروف الفاتورة أكبر من الباقي في العهدة (${formatMoney(left)})`), false;
+    if (false) return alert(`مصروف الفاتورة أكبر من الباقي في العهدة (${formatMoney(left)})`), false;
     return true;
   };
   window.saveInvExpense = function (tx) {
@@ -12586,7 +12594,7 @@ body.home{padding-bottom:90px}
     const w = walletOf(method);
     if (!(appState.settings.custody || []).some((a) => a.id === w)) return false;
     const left = walletBalance(w);
-    if (amount <= left) return false;
+    return false;
     alert(`المبلغ أكبر من الباقي في العهدة (${formatMoney(left)})`);
     return true;
   };
@@ -12755,9 +12763,11 @@ body.home{padding-bottom:90px}
     await stopAll();
     const s = (speech = new S());
     s.lang = "ar-EG";
-    s.onresult = (e) => { const said = e.results[e.resultIndex][0].transcript; q$("agText").value = (q$("agText").value + " " + said).trim(); };
-    s.onerror = (e) => { if (e.error !== "no-speech" && speech === s) { speech = null; alert("مقدرتش أسمعك، جرّب تاني"); } };
-    s.onend = () => { if (speech === s) { try { s.start(); return; } catch (e) { speech = null; } } q$("agType").textContent = "🎤 قول الاتفاق ويتكتب"; };
+s.interimResults = true;
+let base = q$("agText").value.trim();
+s.onresult = (e) => { const r = e.results[e.results.length - 1], all = (base + " " + r[0].transcript.trim()).trim(); q$("agText").value = all; if (r.isFinal) base = all; };
+s.onerror = (e) => { if (e.error !== "no-speech" && speech === s) { speech = null; alert("مقدرتش أسمعك، جرّب تاني"); } };
+    s.onend = () => { if (speech === s) { base = q$("agText").value.trim(); try { s.start(); return; } catch (e) { speech = null; } } q$("agType").textContent = "🎤 قول الاتفاق ويتكتب"; };
     s.start();
     q$("agType").textContent = "⏹️ وقّف الكتابة";
   };
@@ -13909,5 +13919,355 @@ setTimeout(() => {
 </script>
 <style>#homeReports{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}#homeReports>button{height:104px!important;min-height:104px!important;width:100%;margin:0!important;border-radius:16px!important;font-size:.85rem!important;grid-column:auto!important}</style>
 <style>#homeDash.one:not([style*="none"]){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px;align-content:start}#homeDash.one .flat{display:contents!important}#homeDash.one .home-tile{order:2;margin:0!important}#homeDash.one #homeInv>button{order:1;height:104px!important;min-height:104px!important;font-size:.85rem!important}#homeDash.one #homeReports>button{order:3}#homeDash.one .wide{order:4;grid-column:1/-1}#homeDash.one .last{order:5}</style>
+<script>
+(function () {
+  function addButtons() {
+    document.querySelectorAll('input[type="tel"], input[inputmode="tel"]').forEach((el) => {
+      if (el.dataset.pick) return;
+      el.dataset.pick = "1";
+      if (el.parentElement.querySelector('[onclick*="pickPhoneContact"]')) return;
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn btn-ledger"; b.textContent = "📇 من التليفون";
+      b.onclick = async () => {
+        if (!navigator.contacts || !navigator.contacts.select) return alert("المتصفح ده مش بيفتح جهات الاتصال. افتح البرنامج من Chrome.");
+        try {
+          const [c] = await navigator.contacts.select(["tel"], { multiple: false });
+          if (!c || !c.tel || !c.tel[0]) return;
+          el.value = c.tel[0].replace(/[^\d+]/g, "");
+          ["input", "change"].forEach((n) => el.dispatchEvent(new Event(n, { bubbles: true })));
+        } catch (e) {}
+      };
+      el.after(b);
+    });
+  }
+  let wait = 0;
+  new MutationObserver(() => { if (!wait) wait = setTimeout(() => { wait = 0; addButtons(); }, 150); }).observe(document.body, { childList: true, subtree: true });
+  addButtons();
+})();
+</script>
+<script>
+(function () {
+  const voiceDoc = (ref) => firebase.firestore().doc("state/voice_" + ref + (window.BR || ""));
+  let rec = null, blob = null, speech = null;
+  const stop = () => {
+    if (speech) { const x = speech; speech = null; x.stop(); }
+    if (rec && rec.state === "recording") rec.stop();
+  };
+  const esc = (v) => escapeHtml(String(v || ""));
+  function draw() {
+    const box = document.getElementById("msgList");
+    if (!box) return;
+    const all = appState.msgs || [];
+    const sig = all.map((m) => m.id).join();
+    if (box.dataset.sig === sig) return;
+    box.dataset.sig = sig;
+    box.innerHTML = all.slice().reverse().map((m) => {
+      const me = m.by === window.cloudEmail;
+      return `<div class="mb ${me ? "me" : ""}">${me ? "" : `<b>${esc(String(m.by).split("@")[0])}</b>`}<div style="white-space:pre-wrap">${esc(m.text)}</div>${m.voice ? `<button type="button" class="mv" data-v="${esc(m.id)}">▶️ اسمع الصوت</button>` : ""}<small>${new Date(m.at).toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</small></div>`;
+    }).join("") || "<p style='text-align:center;margin:auto'>مفيش رسائل لسه.<br>اكتب أو سجّل أول رسالة 👇</p>";
+    box.scrollTop = box.scrollHeight;
+    box.querySelectorAll("[data-v]").forEach((b) => (b.onclick = async () => {
+      try {
+        const snap = await voiceDoc(b.dataset.v).get();
+        if (!snap.exists) return alert("الصوت لسه ماوصلش، جرب كمان شوية");
+        const a = document.createElement("audio");
+        a.controls = true; a.src = snap.data().d; a.style.width = "100%";
+        b.replaceWith(a); a.play();
+      } catch (e) { alert("مقدرتش أجيب الصوت، اتأكد من النت"); }
+    }));
+  }
+  window.openMsgs = function () {
+    blob = null;
+    let m = document.getElementById("msgModal");
+    if (!m) { m = document.createElement("div"); m.id = "msgModal"; m.className = "modal-backdrop"; document.body.appendChild(m); }
+    m.innerHTML = `<style>#msgModal .modal{display:flex;flex-direction:column;height:88vh;overflow:hidden}#msgList{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px}.mb{align-self:flex-end;max-width:85%;background:#f1f5f9;color:#0f172a;border-radius:16px;padding:8px 12px}.mb.me{align-self:flex-start;background:#ccfbf1}.mb b{color:#0f766e;font-size:.8rem}.mb small{display:block;opacity:.6;font-size:.7rem}.mv{border:0;border-radius:999px;background:#0f766e;color:#fff;padding:8px 14px;font:800 .85rem inherit}.mt{flex:1;border:0;border-radius:14px;background:#e2e8f0;color:#0f172a;padding:12px;font:800 .9rem inherit}</style>
+      <div class="modal"><div class="modal-header"><h2>💬 رسائل الشركاء</h2><button type="button" class="close-btn" id="msgClose">✕</button></div>
+      <div id="msgList"></div>
+      <audio id="msgPlay" controls style="width:100%;display:none"></audio>
+      <textarea id="msgText" class="form-control" rows="2" placeholder="اكتب رسالتك هنا"></textarea>
+      <div style="display:flex;gap:6px;margin:6px 0;"><button type="button" class="mt" id="msgType">🎤 قول ويتكتب</button><button type="button" class="mt" id="msgRec">🎙️ سجّل صوت</button></div>
+      <button type="button" class="btn btn-tx" id="msgSend" style="width:100%;padding:14px">📤 ابعت</button></div>`;
+    const q = (id) => m.querySelector("#" + id);
+    q("msgClose").onclick = () => { stop(); closeModal("msgModal"); };
+    q("msgType").onclick = () => {
+      const S = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!S) return alert("استخدم مايك الكيبورد");
+      const was = speech;
+      stop();
+      if (was) return (q("msgType").textContent = "🎤 قول ويتكتب");
+      const x = (speech = new S());
+      x.lang = "ar-EG"; x.interimResults = true;
+      let base = q("msgText").value.trim();
+      x.onresult = (e) => { const r = e.results[e.results.length - 1], t = (base + " " + r[0].transcript.trim()).trim(); q("msgText").value = t; if (r.isFinal) base = t; };
+      x.onerror = (e) => { if (e.error !== "no-speech") speech = null; };
+      x.onend = () => { if (speech === x) { base = q("msgText").value.trim(); try { x.start(); return; } catch (e) { speech = null; } } q("msgType").textContent = "🎤 قول ويتكتب"; };
+      x.start();
+      q("msgType").textContent = "⏹️ وقّف";
+    };
+    q("msgRec").onclick = async () => {
+      if (rec && rec.state === "recording") return rec.stop();
+      stop();
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const chunks = [], r = (rec = new MediaRecorder(stream, { audioBitsPerSecond: 32000 }));
+        const limit = setTimeout(() => r.state === "recording" && r.stop(), 120000);
+        r.ondataavailable = (e) => chunks.push(e.data);
+        r.onstop = () => {
+          clearTimeout(limit);
+          stream.getTracks().forEach((t) => t.stop());
+          blob = new Blob(chunks, { type: r.mimeType });
+          q("msgPlay").src = URL.createObjectURL(blob);
+          q("msgPlay").style.display = "";
+          q("msgRec").textContent = "🎙️ سجّل تاني";
+        };
+        r.start();
+        q("msgRec").textContent = "⏹️ وقّف التسجيل";
+      } catch (e) { alert("اسمح للبرنامج يستخدم المايك"); }
+    };
+    q("msgSend").onclick = async () => {
+      if (!window.cloudEmail || window.cloudRoleOf() === "viewer") return alert("لازم تكون داخل بحسابك وليك صلاحية التعديل");
+      if (rec && rec.state === "recording") return alert("وقّف التسجيل الأول");
+      stop();
+      const text = q("msgText").value.trim(), id = "msg_" + Date.now();
+      if (!text && !blob) return alert("اكتب أو سجّل الأول");
+      q("msgSend").disabled = true;
+      try {
+        if (blob) {
+          if (!navigator.onLine) return alert("الصوت محتاج نت. جرب لما النت يرجع");
+          const d = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(blob); });
+          await voiceDoc(id).set({ d, at: Date.now() });
+        }
+        appState.msgs = [{ id, by: window.cloudEmail, at: Date.now(), text, voice: !!blob }].concat(appState.msgs || []).slice(0, 200);
+        (appState.activity = appState.activity || []).unshift({ at: Date.now(), by: window.cloudEmail, text: "💬 " + (text || "رسالة صوتية") });
+        await persistState(true);
+        blob = null;
+        q("msgText").value = "";
+        q("msgPlay").style.display = "none";
+        q("msgRec").textContent = "🎙️ سجّل صوت";
+        draw();
+      } catch (e) { alert("الرسالة متبعتتش، اتأكد من النت"); }
+      finally { q("msgSend").disabled = false; }
+    };
+    draw();
+    openModal("msgModal");
+  };
+  const b = document.createElement("button");
+  b.type = "button"; b.id = "homeMsgs"; b.className = "home-row"; b.textContent = "💬 رسائل الشركاء"; b.onclick = openMsgs;
+  document.getElementById("homeDash").appendChild(b);
+  setInterval(draw, 3000);
+})();
+</script>
+<script>
+(function () {
+  const ITEMS = [["⛽", "جاز"], ["🤝", "إكراميات"], ["🛣️", "كارتة"], ["🚫", "مخالفة"], ["🪖", "كارتة جيش"], ["🧾", "مصاريف"], ["🛒", "مشتريات"]];
+  const accounts = () => appState.settings.custody || [];
+  let current = null;
+  const BIG = "border:0;border-radius:14px;padding:16px 6px;font:900 1rem inherit;background:#e2e8f0;color:#0f172a";
+  window.openDriver = function () {
+    let m = document.getElementById("driverModal");
+    if (!m) { m = document.createElement("div"); m.id = "driverModal"; m.className = "modal-backdrop"; document.body.appendChild(m); }
+    const a = accounts().find((x) => x.id === current);
+    const head = `<div class="modal"><div class="modal-header"><h2>🚚 بند السواق</h2><button type="button" class="close-btn" onclick="closeModal('driverModal')">✕</button></div>`;
+    if (!a) {
+      m.innerHTML = head + accounts().map((x) => { const v = walletBalance(x.id); return `<button type="button" data-d="${x.id}" style="${BIG};width:100%;margin-bottom:8px;display:flex;justify-content:space-between;padding:18px 14px"><span>🚚 ${escapeHtml(x.holder)}</span><span style="color:${v < 0 ? "#dc2626" : "#0f766e"}">${v < 0 ? "ليه " : "معاه "}${formatMoney(Math.abs(v))} ج</span></button>`; }).join("") + `<button type="button" class="btn btn-tx" id="drNew" style="width:100%;padding:14px">➕ سواق جديد</button></div>`;
+      m.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => { current = b.dataset.d; openDriver(); }));
+      m.querySelector("#drNew").onclick = async () => {
+        if (window.cloudRoleOf && cloudRoleOf() === "viewer") return alert("ليك صلاحية الفرجة بس");
+        const holder = (prompt("اسم السواق") || "").replace(/[()]/g, "").trim();
+        if (!holder) return;
+        if (accounts().some((x) => x.holder === holder)) return alert("الاسم ده متسجل قبل كده");
+        const id = "cu_" + Date.now();
+        appState.settings.custody = accounts().concat({ id, name: "عهدة السواق", holder });
+        renderAll();
+        await persistState(true);
+        current = id;
+        openDriver();
+      };
+      return openModal("driverModal");
+    }
+    current = a.id;
+    const moves = (appState.cashMoves || []).filter((x) => x.custodyId === a.id).slice(-15).reverse();
+    const bal = walletBalance(a.id);
+    m.innerHTML = head + `<button type="button" class="btn btn-ledger" id="drList" style="width:100%">↩ كل السواقين</button><h3 style="text-align:center;margin:8px 0">🚚 ${escapeHtml(a.holder)}</h3>
+      <div style="text-align:center;background:${bal < 0 ? "#dc2626" : "#0f766e"};color:#fff;border-radius:16px;padding:14px;margin:8px 0">${bal < 0 ? "صرف من جيبه، وليه عندك" : "الباقي معاه"}<div style="font-size:2rem;font-weight:900"><bdi>${formatMoney(bal)}</bdi> ج</div></div>
+      <input type="number" inputmode="decimal" id="drAmount" class="form-control" placeholder="المبلغ" style="text-align:center;font-size:1.3rem">
+      <input type="text" id="drNote" class="form-control" placeholder="ملاحظة (اختياري)" style="margin-top:6px">
+      <p style="margin:8px 0 4px;font-weight:900">اكتب المبلغ ودوس على البند:</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${ITEMS.map(([ic, n]) => `<button type="button" data-k="${n}" style="${BIG}${n === "مشتريات" ? ";grid-column:1/-1;background:#0f766e;color:#fff" : ""}">${ic} ${n}</button>`).join("")}</div>
+      <p style="margin:12px 0 4px;font-weight:900">الفلوس من أنهي خزنة؟</p>${payChips("drW")}
+      ${bal < 0 ? `<button type="button" id="drSettle" style="${BIG};width:100%;margin-top:8px;background:#dc2626;color:#fff">💸 حوّل له اللي ليه (${formatMoney(-bal)} ج)</button>` : ""}
+      <div style="display:flex;gap:8px;margin-top:8px"><button type="button" id="drGive" style="${BIG};flex:1;background:#dcfce7">➕ سلّمه فلوس</button><button type="button" id="drBack" style="${BIG};flex:1;background:#fef9c3">⬇️ رجّع فلوس</button></div>
+      <h3>آخر الحركات</h3>${moves.map((x) => `<div style="display:flex;justify-content:space-between;gap:8px;border-top:1px dashed #cbd5e1;padding:6px 0;font-size:.85rem"><span>${x.date} • ${escapeHtml(x.note || "")}</span><b>${x.ctype === "give" ? "+" : "−"}${formatMoney(x.amount)}</b></div>`).join("") || "<p>مفيش حركات</p>"}
+      <button type="button" class="btn btn-ledger" id="drFull" style="width:100%;margin-top:8px">📄 كشف العهدة كامل والطباعة</button></div>`;
+    m.querySelector("#drList").onclick = () => { current = null; openDriver(); };
+    m.querySelectorAll("#drW_chips button").forEach((c) => { if (accounts().some((x) => x.id === walletOf(c.dataset.v))) c.remove(); });
+    m.querySelector("#drFull").onclick = () => { closeModal("driverModal"); openCustody(); };
+    const save = async (ctype, label, fixed) => {
+      if (window.cloudRoleOf && cloudRoleOf() === "viewer") return alert("ليك صلاحية الفرجة بس");
+      const amount = Math.round(Number(fixed || m.querySelector("#drAmount").value || 0) * 100) / 100;
+      if (!(amount > 0)) return alert("اكتب المبلغ الأول");
+      if (ctype === "return" && amount > walletBalance(a.id)) return alert("المبلغ أكبر من الباقي معاه");
+      if (!confirm(`${label}: ${formatMoney(amount)} ج — تمام؟`)) return;
+      const w = walletOf(getPay("drW"));
+      const text = m.querySelector("#drNote").value.trim();
+      const dir = ctype === "give" ? { type: "move", w, to: a.id } : ctype === "return" ? { type: "move", w: a.id, to: w } : { type: "out", w: a.id };
+      (appState.cashMoves = appState.cashMoves || []).push({ id: "m_" + Date.now(), date: todayStr(), ...dir, amount, custodyId: a.id, ctype, note: `${label} — ${a.holder}${text ? " — " + text : ""}` });
+      renderAll();
+      await persistState(true);
+      showToast("✅ اتحفظ");
+      openDriver();
+    };
+    m.querySelector("#drGive").onclick = () => save("give", "تسليم عهدة");
+    m.querySelector("#drBack").onclick = () => save("return", "رد للخزنة");
+    if (bal < 0) m.querySelector("#drSettle").onclick = () => save("give", "تحويل اللي ليه", -bal);
+    m.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => {
+      if (b.dataset.k !== "مشتريات") return save("spend", b.dataset.k);
+      closeModal("driverModal");
+      openPurchaseInvoiceModal();
+      setTimeout(() => {
+        current = a.id;
+        const chip = [...document.querySelectorAll("#purPaidNow_chips button")].find((c) => c.dataset.v === a.id || (typeof walletOf === "function" && walletOf(c.dataset.v) === a.id));
+        if (chip) { pickPay(chip); showToast(`اكتب «المدفوع»، هيتخصم من عهدة ${a.holder}`); }
+        else alert("اختار عهدة السواق في طريقة الدفع قبل الحفظ");
+      }, 400);
+    }));
+    openModal("driverModal");
+  };
+  const b = document.createElement("button");
+  b.type = "button"; b.id = "homeDriver"; b.textContent = "🚚 بند السواق"; b.onclick = () => { current = null; openDriver(); };
+  b.style.cssText = "display:block!important;grid-column:1/-1;width:100%;margin:12px 0 90px;padding:20px;border:0;border-radius:18px;background:#b45309;color:#fff;font:900 1.2rem inherit";
+  document.getElementById("homeDash").appendChild(b);
+})();
+</script>
+<script>
+(function () {
+  const esc = (v) => escapeHtml(String(v == null ? "" : v));
+  const modal = (title, body) => {
+    let m = document.getElementById("toolModal");
+    if (!m) { m = document.createElement("div"); m.id = "toolModal"; m.className = "modal-backdrop"; document.body.appendChild(m); }
+    m.innerHTML = `<div class="modal"><div class="modal-header"><h2>${title}</h2><button type="button" class="close-btn" onclick="closeModal('toolModal')">✕</button></div>${body}</div>`;
+    openModal("toolModal");
+    return m;
+  };
+  const viewer = () => window.cloudRoleOf && cloudRoleOf() === "viewer";
+  const save = async () => { await persistState(true); showToast("✅ اتحفظ"); };
+  const invoices = () => (appState.customers || []).flatMap((c) => (c.transactions || []).filter((t) => t.type === "invoice").map((t) => ({ c, t }))).sort((a, b) => String(b.t.date).localeCompare(String(a.t.date))).slice(0, 100);
+  const picker = (title, mark, go) => {
+    const all = invoices();
+    const m = modal(title, `<input class="form-control" id="tlQ" placeholder="اكتب اسم الزبون"><div id="tlL"></div>`);
+    const show = () => {
+      const q = m.querySelector("#tlQ").value.trim();
+      const list = all.filter((x) => x.c.name.includes(q));
+      m.querySelector("#tlL").innerHTML = list.map((x, i) => `<button type="button" class="btn btn-ledger" data-i="${i}" style="width:100%;margin-top:6px">${mark(x)} ${esc(x.c.name)} • ${esc(x.t.date)} • ${formatMoney(x.t.amount)}</button>`).join("") || "<p>مفيش فواتير</p>";
+      m.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => go(list[b.dataset.i])));
+    };
+    m.querySelector("#tlQ").oninput = show;
+    show();
+  };
+
+  // ===== الفضلات =====
+  const shrink = (file) => new Promise((ok) => {
+    const img = new Image();
+    img.onload = () => { const k = Math.min(1, 420 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = img.width * k; c.height = img.height * k; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); ok(c.toDataURL("image/jpeg", 0.6)); };
+    img.onerror = () => ok("");
+    img.src = URL.createObjectURL(file);
+  });
+  function openRem() {
+    const m = modal("🧩 مخزن الفضلات", `<input class="form-control" id="rmType" placeholder="نوع الرخام / الجرانيت">
+      <div style="display:flex;gap:6px;margin:6px 0"><input class="form-control" id="rmL" type="number" inputmode="decimal" placeholder="الطول سم"><input class="form-control" id="rmW" type="number" inputmode="decimal" placeholder="العرض سم"><input class="form-control" id="rmN" type="number" inputmode="numeric" placeholder="العدد"></div>
+      <label>📷 صورة (اختياري)<input type="file" id="rmP" accept="image/*" class="form-control"></label>
+      <button type="button" class="btn btn-tx" id="rmAdd" style="width:100%;margin:6px 0">➕ ضيف القطعة</button>
+      <input class="form-control" id="rmQ" placeholder="🔍 دوّر بالنوع"><div id="rmList"></div>`);
+    const q = (id) => m.querySelector("#" + id);
+    const list = () => {
+      const f = q("rmQ").value.trim();
+      q("rmList").innerHTML = (appState.remnants || []).filter((r) => r.type.includes(f)).map((r) => `<div class="ledger-box-card" style="margin-top:6px"><b>${esc(r.type)}</b> — ${r.l}×${r.w} سم — عدد ${r.n}${r.photo ? `<img src="${esc(r.photo)}" style="width:100%;border-radius:10px">` : ""}<button type="button" class="btn btn-ledger" data-u="${esc(r.id)}">✂️ استخدمت واحدة</button></div>`).join("") || "<p>مفيش فضلات</p>";
+      q("rmList").querySelectorAll("[data-u]").forEach((b) => (b.onclick = async () => {
+        if (viewer() || !confirm("استخدمت قطعة؟")) return;
+        appState.remnants = appState.remnants.map((r) => (r.id === b.dataset.u ? { ...r, n: r.n - 1 } : r)).filter((r) => r.n > 0);
+        await save(); list();
+      }));
+    };
+    q("rmQ").oninput = list;
+    q("rmAdd").onclick = async () => {
+      if (viewer()) return alert("ليك صلاحية الفرجة بس");
+      const type = q("rmType").value.trim(), l = Number(q("rmL").value), w = Number(q("rmW").value), n = Number(q("rmN").value || 1);
+      if (!type || !(l > 0) || !(w > 0) || !(n > 0)) return alert("اكتب النوع والمقاس");
+      q("rmAdd").disabled = true;
+      const photo = q("rmP").files[0] ? await shrink(q("rmP").files[0]) : "";
+      appState.remnants = [{ id: "rm_" + Date.now(), type, l, w, n, photo }].concat(appState.remnants || []);
+      await save(); openRem();
+    };
+    list();
+  }
+
+  // ===== ربح الشغلانة =====
+  function openProfit() {
+    if (window.cloudRoleOf && cloudRoleOf() !== "owner") return alert("الأرباح لصاحب المحل بس");
+    picker("💰 ربح الشغلانة", (x) => ((appState.profits || []).some((p) => p.id === x.t.id) ? "✅" : "▫️"), ({ c, t }) => {
+      const old = (appState.profits || []).find((p) => p.id === t.id) || {};
+      const exp = (appState.cashMoves || []).find((v) => v.id === "cm_inv_" + t.id);
+      const F = [["stone", "تمن الرخام / الجرانيت"], ["move", "النقل والمصاريف"], ["labor", "العمال والصنايعية"], ["other", "حاجات تانية"]];
+      const m = modal("💰 " + esc(c.name), `<p>سعر البيع: <b>${formatMoney(t.amount)}</b> ج</p>${F.map(([k, n]) => `<label>${n}<input class="form-control" type="number" inputmode="decimal" data-k="${k}" value="${old[k] ?? (k === "move" && exp ? exp.amount : "")}"></label>`).join("")}<h3 id="pfR"></h3><button type="button" class="btn btn-tx" id="pfS" style="width:100%">💾 حفظ</button>`);
+      const calc = () => { const cost = [...m.querySelectorAll("[data-k]")].reduce((a, e) => a + Number(e.value || 0), 0), r = Number(t.amount) - cost; m.querySelector("#pfR").innerHTML = `${r < 0 ? "خسارة" : "المكسب"}: <bdi>${formatMoney(r)}</bdi> ج`; };
+      m.querySelectorAll("[data-k]").forEach((e) => (e.oninput = calc));
+      calc();
+      m.querySelector("#pfS").onclick = async () => {
+        const row = { id: t.id };
+        m.querySelectorAll("[data-k]").forEach((e) => (row[e.dataset.k] = Number(e.value || 0)));
+        appState.profits = [row].concat((appState.profits || []).filter((p) => p.id !== t.id));
+        await save(); openProfit();
+      };
+    });
+  }
+
+  // ===== إمضاء الزبون =====
+  const share = async (url, name) => {
+    const file = new File([await (await fetch(url)).blob()], "امضاء.jpg", { type: "image/jpeg" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], text: "المقاسات والسعر — " + name }).catch(() => {});
+    const a = document.createElement("a"); a.href = url; a.download = "امضاء.jpg"; a.click();
+  };
+  function openSign() {
+    const has = (x) => (appState.signs || []).find((p) => p.id === x.t.id);
+    picker("✍️ إمضاء الزبون", (x) => (has(x) ? "✅" : "▫️"), (x) => {
+      const { c, t } = x, done = has(x);
+      if (done) {
+        const m = modal("✅ متمضية", `<img src="${esc(done.d)}" style="width:100%"><button type="button" class="btn btn-tx" id="sgSend" style="width:100%">📤 ابعتها للزبون</button>`);
+        return (m.querySelector("#sgSend").onclick = () => share(done.d, c.name));
+      }
+      const lines = ["معرض أولاد طه", "الزبون: " + c.name, "التاريخ: " + t.date].concat((t.items || []).map((it) => `${it.name}: ${it.length && it.width ? `${it.count || 1} × ${it.length}×${it.width}` : it.mode === "stair" ? `${it.linM} م.ط` : it.mode === "m2" ? `${it.areaM2} م²` : `عدد ${it.count || 1}`} = ${formatMoney(it.subtotal)}`), ["الإجمالي: " + formatMoney(t.amount) + " ج", "موافق على المقاسات والسعر"]);
+      const m = modal("✍️ امضي هنا", `<div style="white-space:pre-wrap;line-height:1.8">${esc(lines.join("\n"))}</div><canvas id="sgC" width="700" height="300" style="width:100%;border:2px dashed #0f766e;border-radius:12px;background:#fff;touch-action:none"></canvas><div style="display:flex;gap:6px"><button type="button" class="btn btn-ledger" id="sgClr">🧽 امسح</button><button type="button" class="btn btn-tx" id="sgOk" style="flex:1">✅ حفظ وابعت</button></div>`);
+      const cv = m.querySelector("#sgC"), g = cv.getContext("2d");
+      let down = false, signed = false;
+      const pos = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+      cv.onpointerdown = (e) => { down = true; cv.setPointerCapture(e.pointerId); g.lineWidth = 4; g.lineCap = "round"; g.strokeStyle = "#0f172a"; g.beginPath(); g.moveTo(...pos(e)); };
+      cv.onpointermove = (e) => { if (!down) return; signed = true; g.lineTo(...pos(e)); g.stroke(); };
+      cv.onpointerup = cv.onpointercancel = () => (down = false);
+      m.querySelector("#sgClr").onclick = () => { g.clearRect(0, 0, cv.width, cv.height); signed = false; };
+      m.querySelector("#sgOk").onclick = async () => {
+        if (viewer()) return alert("ليك صلاحية الفرجة بس");
+        if (!signed) return alert("لسه مفيش إمضاء");
+        const out = document.createElement("canvas"), o = out.getContext("2d");
+        out.width = 700; out.height = lines.length * 40 + 340;
+        o.fillStyle = "#fff"; o.fillRect(0, 0, out.width, out.height);
+        o.fillStyle = "#000"; o.font = "bold 24px sans-serif"; o.direction = "rtl"; o.textAlign = "right";
+        lines.forEach((l, i) => o.fillText(l, 680, 40 + i * 40, 660));
+        o.drawImage(cv, 0, lines.length * 40 + 30);
+        const d = out.toDataURL("image/jpeg", 0.6);
+        appState.signs = [{ id: t.id, d, at: Date.now() }].concat(appState.signs || []);
+        await save();
+        await share(d, c.name);
+        openSign();
+      };
+    });
+  }
+
+  [["homeRem", "🧩 مخزن الفضلات", openRem], ["homeProfit", "💰 ربح الشغلانة", openProfit], ["homeSign", "✍️ إمضاء الزبون", openSign]].forEach(([id, label, go]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.id = id; b.className = "home-row"; b.textContent = label; b.onclick = go;
+    document.getElementById("homeDash").appendChild(b);
+  });
+})();
+</script>
 </body>
 </html>
