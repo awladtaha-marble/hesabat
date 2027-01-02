@@ -2851,6 +2851,8 @@
         appState.codes = loaded.codes || {};
         appState.activity = loaded.activity || [];
         appState.appointments = loaded.appointments || [];
+        appState.imports = loaded.imports || [];
+        appState.importLists = loaded.importLists || [];
       }
       const initSearch = document.getElementById("searchInput");
       if (initSearch) initSearch.value = "";
@@ -8867,7 +8869,7 @@ function openStairs() {
     "auth/too-many-requests": "محاولات كتير، استنى شوية"
   }[e.code] || "اسم المستخدم أو كلمة السر غلط");
   const gateMsg = (t, btn) => {
-    document.getElementById("userForm").style.display = btn ? "flex" : "none";
+    document.getElementById("userForm").style.display = "none";
     document.getElementById("userForm").onsubmit = (ev) => {
       ev.preventDefault();
       const mail = toMail(document.getElementById("userName").value), err = document.getElementById("userErr");
@@ -8897,7 +8899,7 @@ function openStairs() {
   const metaRef = db.doc("state/meta" + BR), accessRef = db.doc("config/access");
   const chunkRef = (i) => db.doc("state/c" + i + BR);
   const localSave = persistState;
-  const LISTS = ["tasks", "crafts", "agreements", "customers", "savedItems", "purchaseInvoices", "stockAudits", "vouchers", "cashMoves", "trashInvoices", "activity", "quotes", "notes", "trashVouchers", "imports", "appointments", "jobs", "workers", "attendance", "staffPays"];
+  const LISTS = ["tasks", "crafts", "agreements", "customers", "savedItems", "purchaseInvoices", "stockAudits", "vouchers", "cashMoves", "trashInvoices", "activity", "quotes", "notes", "trashVouchers", "imports", "importLists", "appointments", "jobs", "workers", "attendance", "staffPays"];
   let role = null, email = "", ready = false, synced = "", queue = Promise.resolve(), stop = null;
   const brKey = (k) => (k === "cloudRev" || k === "cloudPending" ? k + BR : k);
   const get = (k) => { try { return localStorage.getItem(brKey(k)); } catch (e) { return null; } };
@@ -9274,6 +9276,7 @@ function openStairs() {
     box.innerHTML = `<div class="modal"><div class="modal-header"><h2>👥 المستخدمين (${all.length} من ${max})</h2><button class="close-btn" onclick="closeModal('accessModal')">✕</button></div>
       ${all.map(([m, r], i) => `<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;"><bdi>${escapeHtml(showName(m))}</bdi><span><button type="button" data-i="${i}">حذف</button></span></div>`).join("")}
       <div class="form-group"><label>إيميل الجيميل بتاعه</label><input type="email" id="accName" class="form-control" dir="ltr" autocomplete="off" /></div>
+      <div class="form-group"><label>صلاحيته</label><select id="accRole" class="form-control"><option value="editors">✍️ يضيف ويعدّل</option><option value="viewers">👀 يتفرج بس</option></select></div>
       <button type="button" id="accAdd" class="btn btn-tx" style="width:100%;">➕ إضافة شريك</button></div>`;
     box.querySelectorAll("[data-i]").forEach((b) => (b.onclick = async () => {
       const mail = all[b.dataset.i][0];
@@ -9290,13 +9293,15 @@ function openStairs() {
       if (all.length >= max) return alert(`وصلت لأقصى عدد (${max})`);
       ev.target.disabled = true;
       try {
-        const pass = Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join("");
-        try { await makeUser(mail, pass); } catch (e) { if (!["auth/wrong-password", "auth/invalid-credential", "auth/invalid-login-credentials"].includes(e.code)) throw e; }
-        data.editors.push(mail);
+        data[box.querySelector("#accRole").value].push(mail);
         await accessRef.set(data);
-        await auth.sendPasswordResetEmail(mail);
-        alert("✅ اتضاف. بعتنا رابط على إيميله يعمل منه كلمة السر (يبص في Spam كمان).");
-        reopen();
+        
+        alert("✅ اتضاف. دلوقتي حدد صلاحياته، وهو يدخل بحساب جوجل بنفس الإيميل.");
+        closeModal("accessModal");
+        await openPerms();
+        const d = [...document.querySelectorAll("#permModal details")].find((x) => x.dataset.mail === mail);
+        if (d) { d.open = true; d.scrollIntoView(); }
+
       } catch (e) {
         ev.target.disabled = false;
         alert(e.code === "auth/email-already-in-use" || e.code === "auth/wrong-password" || e.code === "auth/invalid-credential" ? "الاسم ده مستخدم قبل كده بكلمة سر تانية" : authError(e));
@@ -9547,7 +9552,9 @@ function openStairs() {
 
   window.openImports = (from = "2020-01-01", to = todayStr()) => {
     const found = [];
-    const chosen = new Set(appState.imports || []);
+    const lists = (appState.importLists || []).length ? appState.importLists : [{ id: "main", name: "القائمة الأساسية", items: [...(appState.imports || [])] }];
+    const list = lists.find((x) => x.id === window.importListId) || lists[0];
+    const chosen = new Set(list.items);
     const types = {}, days = {};
     let total = 0;
     appState.customers.forEach((c) => (c.transactions || []).forEach((t) => {
@@ -9576,9 +9583,11 @@ function openStairs() {
       <div style="display:flex;gap:6px;margin-bottom:10px;"><button type="button" class="btn btn-ledger" data-days="0">النهارده</button><button type="button" class="btn btn-ledger" data-days="6">آخر 7 أيام</button><button type="button" class="btn btn-ledger" data-days="29">آخر 30 يوم</button></div>
       ${card(`<strong>إجمالي المبيعات: ${formatMoney(total)} ج.م</strong>${rows || "<div>مفيش مبيعات في الفترة دي</div>"}`)}
       ${byDay ? card(`<strong>يوم بيوم</strong>${byDay}`) : ""}
+      <label>📋 القائمة<select id="imList" class="form-control">${lists.map((x) => `<option value="${x.id}" ${x === list ? "selected" : ""}>${escapeHtml(x.name)}</option>`).join("")}</select></label>
+      <div style="display:flex;gap:6px;margin:6px 0;"><button type="button" class="btn btn-ledger" id="imCopy">📄 اعمل نسخة</button><button type="button" class="btn btn-ledger" id="imName">✏️ غيّر الاسم</button><button type="button" class="btn btn-ledger" id="imDel">🗑️ امسح</button></div>
       <details ${chosen.size ? "" : "open"}><summary style="font-weight:900;padding:8px 0;">✏️ اختار أنواع المستورد (${chosen.size})</summary>
         ${names.map((n, i) => `<label style="display:flex;gap:8px;padding:6px 0;"><input type="checkbox" data-i="${i}" ${chosen.has(n) ? "checked" : ""} />${escapeHtml(n)}</label>`).join("")}
-        <button type="button" id="imSave" class="btn btn-tx" style="width:100%;">حفظ الأنواع</button></details>`);
+        <button type="button" id="imSave" class="btn btn-tx" style="width:100%;">✅ تم، اعرض الإجمالي</button></details>`);
     const range = () => openImports(box.querySelector("#imFrom").value || from, box.querySelector("#imTo").value || to);
     box.querySelector("#imFrom").onchange = range;
     box.querySelector("#imTo").onchange = range;
@@ -9587,9 +9596,38 @@ function openStairs() {
       d.setDate(d.getDate() - Number(b.dataset.days));
       openImports(d.toISOString().slice(0, 10), todayStr());
     }));
-    box.querySelector("#imSave").onclick = () => {
-      appState.imports = [...box.querySelectorAll("[data-i]:checked")].map((x) => names[x.dataset.i]);
-      changed();
+    const store = async (all, cur) => {
+      appState.importLists = all;
+      window.importListId = cur.id;
+      appState.imports = [...cur.items];
+      await changed();
+    };
+    box.querySelectorAll("[data-i]").forEach((c) => (c.onchange = () => {
+      const n = names[c.dataset.i];
+      list.items = list.items.filter((x) => x !== n).concat(c.checked ? [n] : []);
+      store(lists, list);
+    }));
+    box.querySelector("#imSave").onclick = () => openImports(from, to);
+    box.querySelector("#imList").onchange = (e) => { window.importListId = e.target.value; openImports(from, to); };
+    box.querySelector("#imCopy").onclick = async () => {
+      const name = (prompt("اسم النسخة الجديدة", list.name + " - نسخة") || "").trim();
+      if (!name) return;
+      const copy = { id: "im" + Date.now(), name, items: [...list.items] };
+      await store(lists.concat(copy), copy);
+      openImports(from, to);
+    };
+    box.querySelector("#imName").onclick = async () => {
+      const name = (prompt("الاسم الجديد", list.name) || "").trim();
+      if (!name) return;
+      list.name = name;
+      await store(lists, list);
+      openImports(from, to);
+    };
+    box.querySelector("#imDel").onclick = async () => {
+      if (lists.length < 2) return alert("دي آخر قائمة، مينفعش تتمسح");
+      if (!confirm(`تمسح «${list.name}»؟`)) return;
+      const rest = lists.filter((x) => x !== list);
+      await store(rest, rest[0]);
       openImports(from, to);
     };
   };
